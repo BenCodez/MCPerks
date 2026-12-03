@@ -627,8 +627,7 @@ public class PerkHandler {
 	 */
 	public void loadEnabledPerks(boolean loadperks) {
 		unloadedPerks.clear();
-		for (String name : ConfigPerks.getInstance().getPerksNames(
-				nameWithIssue -> unloadedPerks.put(nameWithIssue, "disabled or unreadable configuration"))) {
+		for (String name : ConfigPerks.getInstance().getPerksNames(unloadedPerks::put)) {
 			loadPerk(name);
 		}
 

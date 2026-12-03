@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import com.bencodez.mcperks.MCPerksMain;
 import com.bencodez.mcperks.commands.PerkDiagnostics;
 import com.bencodez.mcperks.perk.Effect;
+import com.bencodez.mcperks.perk.EffectHandler;
 import com.bencodez.mcperks.perk.Perk;
 import com.bencodez.mcperks.perk.PerkHandler;
 import com.bencodez.mcperks.perk.PerkSystemType;
@@ -145,6 +146,59 @@ class PerkDiagnosticsTest {
 		assertTrue(has("disabled configuration"));
 		assertTrue(has("No active grant"));
 		assertFalse(has("no expiry"));
+	}
+
+	@Test
+	void preservesExactCaseAndRejectsAmbiguousAliases() {
+		Perk upper = perk("Miner");
+		when(handler.getLoadedPerks()).thenReturn(Map.of("Miner", upper));
+		when(handler.getUnloadedPerks()).thenReturn(Map.of("miner", "invalid YAML"));
+
+		run("Alex", "miner");
+		assertTrue(has("miner configuration: invalid YAML"));
+		assertFalse(has("Configured definition effects"));
+
+		output.clear();
+		run("Alex", "Miner");
+		assertTrue(has("Miner configuration: loaded"));
+
+		output.clear();
+		run("Alex", "MINER");
+		assertTrue(has("Enter an exact perk name"));
+	}
+
+	@Test
+	void describesSharedPermissionSeparatelyFromRecordedRecipients() {
+		Perk definition = perk("Miner");
+		PerkSystemType scope = PerkSystemType.PERMISSION;
+		String original = scope.getPermissionRequired();
+		try {
+			scope.setPermissionRequired("example.audience");
+			when(definition.getPerkType()).thenReturn(scope);
+			when(handler.getLoadedPerks()).thenReturn(Map.of("Miner", definition));
+			grants.add(grant(-1));
+
+			run("Alex", "Miner");
+			assertTrue(has("Missing current shared PERMISSION-scope permission: example.audience"));
+			assertTrue(has("player in recipient list"));
+		} finally {
+			scope.setPermissionRequired(original);
+		}
+	}
+
+	@Test
+	void appliesTheFlyWorldChangeListenersSelectedGrantPolicy() {
+		Perk definition = perk("Flight");
+		when(definition.getEffects()).thenReturn(new ArrayList<>(List.of(Effect.Fly)));
+		when(handler.getLoadedPerks()).thenReturn(Map.of("Flight", definition));
+		when(handler.effectActive(Effect.Fly, PLAYER_ID.toString(), "regular")).thenReturn(true);
+		EffectHandler effects = mock(EffectHandler.class);
+		when(plugin.getEffectHandler()).thenReturn(effects);
+		when(effects.getFlyWorlds(PLAYER_ID.toString())).thenReturn(new ArrayList<>(List.of("flight_world")));
+
+		run("Alex", "Flight");
+		assertTrue(has("check (any grant): true"));
+		assertTrue(has("Fly world-change listener rejects this world"));
 	}
 
 	private Perk perk(String name) {

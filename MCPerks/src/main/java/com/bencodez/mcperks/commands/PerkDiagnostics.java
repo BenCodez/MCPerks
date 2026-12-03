@@ -4,8 +4,8 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 import org.bukkit.command.Command;
@@ -48,7 +48,7 @@ public final class PerkDiagnostics implements CommandExecutor {
 
 	private void inspect(CommandSender sender, Player player, String perkName) {
 		PerkHandler handler = plugin.getPerkHandler();
-		Map<String, String> configured = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+		Map<String, String> configured = new TreeMap<>();
 		configured.putAll(handler.getUnloadedPerks());
 		handler.getLoadedPerks().forEach((name, perk) -> configured.put(name, "loaded"));
 		List<Perk> grants = new ArrayList<>(handler.getActivePerks());
@@ -65,10 +65,23 @@ public final class PerkDiagnostics implements CommandExecutor {
 			return;
 		}
 
-		Perk definition = handler.getLoadedPerks().values().stream()
-				.filter(perk -> perk.getPerk().equalsIgnoreCase(perkName)).findFirst().orElse(null);
-		List<Perk> matching = grants.stream().filter(perk -> perk.getPerk().equalsIgnoreCase(perkName)).toList();
-		sender.sendMessage(perkName + " configuration: " + configured.getOrDefault(perkName, "no definition found"));
+		Set<String> names = new LinkedHashSet<>(configured.keySet());
+		grants.forEach(grant -> names.add(grant.getPerk()));
+		String exactName;
+		if (names.contains(perkName)) {
+			exactName = perkName;
+		} else {
+			List<String> candidates = names.stream().filter(perkName::equalsIgnoreCase).toList();
+			if (candidates.size() > 1) {
+				sender.sendMessage("Enter an exact perk name. Matching names: " + candidates);
+				return;
+			}
+			exactName = candidates.isEmpty() ? perkName : candidates.getFirst();
+		}
+
+		Perk definition = handler.getLoadedPerks().get(exactName);
+		List<Perk> matching = grants.stream().filter(grant -> grant.getPerk().equals(exactName)).toList();
+		sender.sendMessage(exactName + " configuration: " + configured.getOrDefault(exactName, "no definition found"));
 		if (definition != null) {
 			String activationPermission = "MCPerks." + definition.getPerk();
 			if (!player.hasPermission(activationPermission) && !player.hasPermission("MCPerks.AllPerks")) {
@@ -77,10 +90,10 @@ public final class PerkDiagnostics implements CommandExecutor {
 			if (definition.getPerkType() == PerkSystemType.PERMISSION) {
 				String audiencePermission = definition.getPerkType().getPermissionRequired();
 				if (!audiencePermission.isBlank() && !player.hasPermission(audiencePermission)) {
-					sender.sendMessage("Missing current audience permission: " + audiencePermission);
+					sender.sendMessage("Missing current shared PERMISSION-scope permission: " + audiencePermission);
 				}
 			}
-			describe(sender, definition, world);
+			describe(sender, "Configured definition", definition, world);
 		}
 
 		if (matching.isEmpty()) {
@@ -91,7 +104,7 @@ public final class PerkDiagnostics implements CommandExecutor {
 			boolean included = grant.getEffectedPlayers().contains(uuid);
 			sender.sendMessage("Active " + grant.getPerkType() + " grant, " + expiry(grant, now)
 					+ ", " + (included ? "player in recipient list" : "player outside recipient list"));
-			describe(sender, grant, world);
+			describe(sender, "Active grant", grant, world);
 		}
 
 		Set<Effect> effects = new LinkedHashSet<>();
@@ -100,13 +113,16 @@ public final class PerkDiagnostics implements CommandExecutor {
 		}
 		matching.forEach(grant -> effects.addAll(grant.getEffects()));
 		for (Effect effect : effects) {
-			sender.sendMessage(effect + " passes listener recipient/world check (any grant): "
-					+ handler.effectActive(effect, uuid, world));
+			boolean eligible = handler.effectActive(effect, uuid, world);
+			sender.sendMessage(effect + " passes listener recipient/world check (any grant): " + eligible);
+			if (eligible && effect == Effect.Fly && !plugin.getEffectHandler().getFlyWorlds(uuid).contains(world)) {
+				sender.sendMessage("Fly world-change listener rejects this world under the selected grant's FlyWorlds.");
+			}
 		}
 	}
 
-	private static void describe(CommandSender sender, Perk perk, String world) {
-		sender.sendMessage("Effects: " + perk.getEffects() + " | Disabled worlds: " + perk.getDisabledWorlds()
+	private static void describe(CommandSender sender, String source, Perk perk, String world) {
+		sender.sendMessage(source + " effects: " + perk.getEffects() + " | Disabled worlds: " + perk.getDisabledWorlds()
 				+ (perk.isNotInDisabledWorld(world) ? "" : " (current world disabled)"));
 		if (perk.hasEffect(Effect.TreeHarvest) || perk.hasEffect(Effect.AutoPlant)
 				|| perk.hasEffect(Effect.IncreaseMiningArea)) {
