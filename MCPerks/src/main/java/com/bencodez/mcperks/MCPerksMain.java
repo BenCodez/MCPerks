@@ -116,10 +116,13 @@ public class MCPerksMain extends AdvancedCorePlugin {
 		return this;
 	}
 
+	private EffectListeners effectListeners;
+
 	public void loadListeners() {
 		PluginManager pm = getServer().getPluginManager();
 
-		pm.registerEvents(new EffectListeners(this), this);
+		effectListeners = new EffectListeners(this);
+		pm.registerEvents(effectListeners, this);
 		if (Bukkit.getPluginManager().getPlugin("mcMMO") != null) {
 			plugin.debug("Loading mcMMO support");
 			pm.registerEvents(new McMMOEvents(this), this);
@@ -139,6 +142,7 @@ public class MCPerksMain extends AdvancedCorePlugin {
 	 */
 	@Override
 	public void onUnLoad() {
+		if (effectListeners != null) effectListeners.resetVeinMining();
 		for (Perk perk : getPerkHandler().getActivePerks()) {
 			getMcperksServerData().saveOfflinePerk(perk);
 			perk.deactivatePerk(perk.getActivater());
@@ -478,6 +482,7 @@ public class MCPerksMain extends AdvancedCorePlugin {
 
 	@Override
 	public void reload() {
+		if (effectListeners != null) effectListeners.resetVeinMining();
 		configFile.reloadData();
 		perkSystemType = configFile.getPerkSystemType();
 		Lang.getInstance().reloadData();

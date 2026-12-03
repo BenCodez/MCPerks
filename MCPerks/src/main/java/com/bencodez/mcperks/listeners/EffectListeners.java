@@ -27,10 +27,12 @@ import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
-import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemDamageEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerItemHeldEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerToggleFlightEvent;
@@ -64,9 +66,11 @@ import com.bencodez.simpleapi.player.PlayerUtils;
 public class EffectListeners implements Listener {
 
 	private MCPerksMain plugin;
+	private final VeinMining veinMining;
 
 	public EffectListeners(MCPerksMain plugin) {
 		this.plugin = plugin;
+		this.veinMining = new VeinMining(plugin);
 	}
 
 	@EventHandler(ignoreCancelled = true)
@@ -213,6 +217,7 @@ public class EffectListeners implements Listener {
 	@EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
 	public void onBlockBreak(BlockBreakEvent event) {
 		Player player = event.getPlayer();
+		if (veinMining.isNativeBreak(player)) return;
 		if (!event.isCancelled()) {
 			for (BlockBreakEvent e : plugin.getEffectHandler().getBlockBreakEvents()) {
 				if (e.equals(event)) {
@@ -327,6 +332,26 @@ public class EffectListeners implements Listener {
 			}
 		}
 
+		veinMining.admit(event);
+	}
+
+	public void resetVeinMining() {
+		veinMining.reset();
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onVeinSlotChange(PlayerItemHeldEvent event) {
+		veinMining.stop(event.getPlayer());
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onVeinHandSwap(PlayerSwapHandItemsEvent event) {
+		veinMining.stop(event.getPlayer());
+	}
+
+	@EventHandler
+	public void onVeinWorldChange(PlayerChangedWorldEvent event) {
+		veinMining.stop(event.getPlayer());
 	}
 
 	/**
@@ -344,6 +369,7 @@ public class EffectListeners implements Listener {
 	public void onDisconnect(PlayerQuitEvent event) {
 		Player player = event.getPlayer();
 		if (player != null) {
+			veinMining.stop(player);
 
 			if (plugin.getPerkHandler().effectActive(Effect.Fly, player.getUniqueId().toString(),
 					player.getWorld().getName())) {
