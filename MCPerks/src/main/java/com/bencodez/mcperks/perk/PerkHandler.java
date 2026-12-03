@@ -60,6 +60,12 @@ public class PerkHandler {
 	/** The loaded perks. */
 	private Map<String, Perk> loadedPerks = new HashMap<String, Perk>();
 
+	private final Map<String, String> unloadedPerks = new HashMap<>();
+
+	public Map<String, String> getUnloadedPerks() {
+		return Map.copyOf(unloadedPerks);
+	}
+
 	/** The main. */
 	private MCPerksMain plugin;
 
@@ -213,6 +219,7 @@ public class PerkHandler {
 				clone.scheduleDeactivation(user);
 			} else {
 				clone.setExperation(user, -1);
+				clone.setScheduledExpiry(-1);
 			}
 			activePerks.add(clone);
 		}
@@ -619,7 +626,9 @@ public class PerkHandler {
 	 * @param loadperks loadperks
 	 */
 	public void loadEnabledPerks(boolean loadperks) {
-		for (String name : ConfigPerks.getInstance().getPerksNames()) {
+		unloadedPerks.clear();
+		for (String name : ConfigPerks.getInstance().getPerksNames(
+				nameWithIssue -> unloadedPerks.put(nameWithIssue, "disabled or unreadable configuration"))) {
 			loadPerk(name);
 		}
 
@@ -668,6 +677,7 @@ public class PerkHandler {
 	}
 
 	public void loadPerk(String perkName) {
+		unloadedPerks.remove(perkName);
 		try {
 			Perk perk = new Perk(perkName);
 			if (perk.isEnabled()) {
@@ -675,9 +685,11 @@ public class PerkHandler {
 						+ perk.listEffects());
 				addToList(perkName, perk);
 			} else {
+				unloadedPerks.put(perkName, "disabled configuration");
 				plugin.debug("Perk " + perk.getName() + " not enabled");
 			}
 		} catch (Exception e) {
+			unloadedPerks.put(perkName, "invalid configuration or load failure; see server log");
 			plugin.getLogger().warning("Failed to load perk: " + perkName);
 			e.printStackTrace();
 		}

@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -325,6 +326,10 @@ public class ConfigPerks {
 	 * @return the vote sites names
 	 */
 	public ArrayList<String> getPerksNames() {
+		return getPerksNames(ignored -> {});
+	}
+
+	public ArrayList<String> getPerksNames(Consumer<String> disabledPerk) {
 		ArrayList<String> perks = getPerksFiles();
 		if (perks == null) {
 			return new ArrayList<String>();
@@ -333,12 +338,13 @@ public class ConfigPerks {
 			perks.set(i, perks.get(i).replace(".yml", ""));
 		}
 		for (int i = perks.size() - 1; i >= 0; i--) {
-			// plugin.getLogger().info(perks.get(i));
-			if (!getPerkEnabled(perks.get(i)) || perks.get(i).equalsIgnoreCase("Example")
-					|| perks.get(i).equalsIgnoreCase("null")) {
-				// plugin.getLogger().info("Removed: " + perks.get(i));
+			String name = perks.get(i);
+			boolean enabled = getPerkEnabled(name);
+			if (name.equalsIgnoreCase("Example") || name.equalsIgnoreCase("null")) {
 				perks.remove(i);
-
+			} else if (!enabled) {
+				disabledPerk.accept(name);
+				perks.remove(i);
 			}
 
 		}

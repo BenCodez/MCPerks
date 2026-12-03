@@ -10,6 +10,7 @@ import java.util.Calendar;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.Timer;
 import java.util.TimerTask;
@@ -77,6 +78,13 @@ public class Perk {
 	private boolean active;
 
 	private long experation;
+
+	@Getter
+	private long scheduledExpiry;
+
+	void setScheduledExpiry(long scheduledExpiry) {
+		this.scheduledExpiry = scheduledExpiry;
+	}
 
 	private ArrayList<ItemStack> specialDrops;
 
@@ -736,6 +744,10 @@ public class Perk {
 		return true;
 	}
 
+	public List<String> getDisabledWorlds() {
+		return List.copyOf(disabledWorlds);
+	}
+
 	public boolean isNotInDisabledWorld(String world) {
 		if (world != null && !world.isEmpty()) {
 			for (String str : disabledWorlds) {
@@ -844,6 +856,7 @@ public class Perk {
 			};
 			long timemill = getExperation(user);
 			new Timer().schedule(deactivate, new Date(timemill));
+			scheduledExpiry = timemill;
 		}
 	}
 
