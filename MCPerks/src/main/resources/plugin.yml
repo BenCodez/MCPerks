@@ -18,6 +18,13 @@ commands:
     description: MCPerks commands
   mcperkshelp:
     description: MCPerks commands
+  mcperksdiagnose:
+    description: Inspect perk configuration and active grants
+    usage: /<command> <online player> [perk]
+    permission: MCPerks.Admin.Diagnose
 permissions:
   MCPerks.AllPerks:
     description: Permission for all perks
+  MCPerks.Admin.Diagnose:
+    description: Inspect perk configuration and active grants for online players
+    default: op

@@ -7,9 +7,11 @@ import java.time.Duration;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.Timer;
 import java.util.TimerTask;
@@ -78,6 +80,13 @@ public class Perk {
 
 	private long experation;
 
+	@Getter
+	private long scheduledExpiry;
+
+	void setScheduledExpiry(long scheduledExpiry) {
+		this.scheduledExpiry = scheduledExpiry;
+	}
+
 	private ArrayList<ItemStack> specialDrops;
 
 	@Getter
@@ -132,6 +141,9 @@ public class Perk {
 	private ArrayList<String> disabledWorlds;
 
 	@Getter
+	private boolean invalidDisabledWorldsOverride;
+
+	@Getter
 	private int reActivateEffectsTimer;
 
 	@Getter
@@ -173,6 +185,7 @@ public class Perk {
 		blackedListedMobs = perk.blackedListedMobs;
 		whitelistedTools = perk.whitelistedTools;
 		disabledWorlds = perk.disabledWorlds;
+		invalidDisabledWorldsOverride = perk.invalidDisabledWorldsOverride;
 		blacklistedBlocks = perk.blacklistedBlocks;
 		whitelistedBlocks = perk.whitelistedBlocks;
 		onlyGiveOnce = perk.onlyGiveOnce;
@@ -247,7 +260,8 @@ public class Perk {
 			effects.add(effect);
 		}
 
-		disabledWorlds = ConfigPerks.getInstance().getPerkDisabledWorlds(perk);
+		disabledWorlds = ConfigPerks.getInstance().getPerkDisabledWorlds(perk,
+				invalid -> invalidDisabledWorldsOverride = invalid);
 		whitelistedBlocks = ConfigPerks.getInstance().getPerkWhiteListedBlocks(perk);
 		blacklistedBlocks = ConfigPerks.getInstance().getPerkBlackListedBlocks(perk);
 		onlyGiveOnce = ConfigPerks.getInstance().getOnlyGiveOnce(perk);
@@ -736,6 +750,10 @@ public class Perk {
 		return true;
 	}
 
+	public List<String> getDisabledWorlds() {
+		return Collections.unmodifiableList(disabledWorlds);
+	}
+
 	public boolean isNotInDisabledWorld(String world) {
 		if (world != null && !world.isEmpty()) {
 			for (String str : disabledWorlds) {
@@ -844,6 +862,7 @@ public class Perk {
 			};
 			long timemill = getExperation(user);
 			new Timer().schedule(deactivate, new Date(timemill));
+			scheduledExpiry = timemill;
 		}
 	}
 
