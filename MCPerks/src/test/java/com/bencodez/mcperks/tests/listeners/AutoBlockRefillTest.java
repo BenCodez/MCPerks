@@ -165,4 +165,30 @@ class AutoBlockRefillTest {
     @Test void foreverGrantKeepsItsOriginalDeadlineWhenDefinitionDurationChanges() {
         when(perk.getActiveDeadline()).thenReturn(-1L); admit(); consumeAndRun(); assertNull(slots[2]);
     }
+    private Perk currentDefinition(boolean worldAllowed) {
+        Perk current=mock(Perk.class);
+        when(current.isEnabled()).thenReturn(true); when(current.hasEffect(Effect.AutoBlockRefill)).thenReturn(true);
+        when(current.isNotInDisabledWorld("world")).thenReturn(worldAllowed);
+        when(current.getWhitelistedBlocks()).thenReturn(new ArrayList<>());
+        when(current.getBlacklistedBlocks()).thenReturn(new ArrayList<>());
+        when(current.getWhitelistedTools()).thenReturn(new ArrayList<>());
+        when(current.getRequiredEnchants()).thenReturn(new HashMap<>());
+        when(plugin.getPerkHandler().getPerk("refill")).thenReturn(current);
+        return current;
+    }
+    @Test void reloadLooseningWorldRestrictionUsesNewDefinitionAndPreservesGrantDeadline() {
+        long deadline=System.currentTimeMillis()+60000;
+        when(perk.getActiveDeadline()).thenReturn(deadline);
+        when(perk.isNotInDisabledWorld("world")).thenReturn(false);
+        currentDefinition(true); listener.reload(); admit(); consumeAndRun();
+        assertNull(slots[2]); assertEquals(16,slots[0].getAmount());
+        assertEquals(deadline,perk.getActiveDeadline()); verify(perk,never()).setExperation(any(),anyLong());
+    }
+    @Test void reloadTighteningWorldRestrictionUsesNewDefinitionAndPreservesGrantDeadline() {
+        long deadline=System.currentTimeMillis()+60000;
+        when(perk.getActiveDeadline()).thenReturn(deadline);
+        currentDefinition(false); listener.reload(); listener.place(event);
+        assertTrue(scheduler.timers.isEmpty()); unchangedSource();
+        assertEquals(deadline,perk.getActiveDeadline()); verify(perk,never()).setExperation(any(),anyLong());
+    }
 }
