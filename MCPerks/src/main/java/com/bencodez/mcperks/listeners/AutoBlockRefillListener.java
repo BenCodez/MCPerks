@@ -53,16 +53,21 @@ public final class AutoBlockRefillListener implements Listener {
     private Perk eligible(Player player, ItemStack placed, Material block, Perk expected) {
         for (Perk perk : plugin.getPerkHandler().getActivePerks()) {
             if (expected != null && perk != expected) continue;
-            if (!perk.isActive() || !perk.hasEffect(Effect.AutoBlockRefill)
+            Perk definition = plugin.getPerkHandler().getPerk(perk.getPerk());
+            long deadline = perk.getActiveDeadline();
+            if (definition == null || !definition.isEnabled() || !definition.hasEffect(Effect.AutoBlockRefill)
+                    || !perk.isActive() || (deadline != -1 && deadline <= System.currentTimeMillis())
+                    || !perk.hasEffect(Effect.AutoBlockRefill)
                     || !perk.getEffectedPlayers().contains(player.getUniqueId().toString())
-                    || !perk.isNotInDisabledWorld(player.getWorld().getName())) continue;
+                    || (!perk.isNotInDisabledWorld(player.getWorld().getName())
+                        || !definition.isNotInDisabledWorld(player.getWorld().getName()))) continue;
             if (perk.getPerkType() == PerkSystemType.PERMISSION
                     && !player.hasPermission(perk.getPerkType().getPermissionRequired())) continue;
-            if (!perk.getWhitelistedBlocks().isEmpty() && !perk.getWhitelistedBlocks().contains(block)) continue;
-            if (perk.getBlacklistedBlocks().contains(block)) continue;
-            if (!perk.getWhitelistedTools().isEmpty() && !perk.getWhitelistedTools().contains(placed.getType())) continue;
+            if (!definition.getWhitelistedBlocks().isEmpty() && !definition.getWhitelistedBlocks().contains(block)) continue;
+            if (definition.getBlacklistedBlocks().contains(block)) continue;
+            if (!definition.getWhitelistedTools().isEmpty() && !definition.getWhitelistedTools().contains(placed.getType())) continue;
             boolean enchants = true;
-            for (var requirement : perk.getRequiredEnchants().entrySet()) {
+            for (var requirement : definition.getRequiredEnchants().entrySet()) {
                 Enchantment enchant;
                 try { enchant = Enchantment.getByKey(NamespacedKey.minecraft(requirement.getKey())); }
                 catch (IllegalArgumentException invalid) { enchants = false; break; }

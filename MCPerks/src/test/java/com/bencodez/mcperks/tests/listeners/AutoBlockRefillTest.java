@@ -10,6 +10,8 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.inventory.*;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.MockedStatic;
 import com.bencodez.mcperks.MCPerksMain;
 import com.bencodez.mcperks.listeners.AutoBlockRefillListener;
@@ -48,7 +50,9 @@ class AutoBlockRefillTest {
         doAnswer(i -> { slots[i.getArgument(0, Integer.class)] = i.getArgument(1); return null; })
                 .when(inventory).setItem(anyInt(), nullable(ItemStack.class));
         var handler = mock(PerkHandler.class); when(plugin.getPerkHandler()).thenReturn(handler);
-        perk = mock(Perk.class); when(perk.isActive()).thenReturn(true);
+        perk = mock(Perk.class); when(perk.isActive()).thenReturn(true); when(perk.getActiveDeadline()).thenReturn(Long.MAX_VALUE);
+        when(perk.isEnabled()).thenReturn(true); when(perk.getPerk()).thenReturn("refill");
+        when(handler.getPerk("refill")).thenReturn(perk);
         when(perk.hasEffect(Effect.AutoBlockRefill)).thenReturn(true);
         when(perk.getPerkType()).thenReturn(PerkSystemType.PLAYER);
         when(perk.getEffectedPlayers()).thenReturn(new ArrayList<>(List.of(id.toString())));
@@ -70,7 +74,7 @@ class AutoBlockRefillTest {
     @AfterEach void close() { bukkit.close(); OwnerTasks.shutdown(plugin); }
     private void admit() { listener.place(event); assertEquals(1, scheduler.timers.size()); }
     private void consumeAndRun() { slots[event.getHand() == EquipmentSlot.OFF_HAND ? 40 : 0] = null; scheduler.timers.remove().run(); }
-    private void unchangedSource() { assertEquals(16, slots[2].getAmount()); }
+    private void unchangedSource() { assertNotNull(slots[2], "source stack must remain present"); assertEquals(16, slots[2].getAmount()); }
 
     @Test void movesWholeStackAfterVanillaConsumptionOnlyOnce() {
         admit(); Runnable callback = scheduler.timers.remove(); slots[0] = null;
@@ -123,4 +127,42 @@ class AutoBlockRefillTest {
         listener.place(event); assertTrue(scheduler.timers.isEmpty()); unchangedSource();
     }
     @Test void disconnectedPlayerStopsTransfer() { admit(); when(player.isOnline()).thenReturn(false); consumeAndRun(); unchangedSource(); }
+    private void hand(EquipmentSlot hand) {
+        when(event.getHand()).thenReturn(hand);
+        if (hand == EquipmentSlot.OFF_HAND) { slots[0] = new ItemStack(Material.DIRT, 3); slots[40] = new ItemStack(Material.STONE, 1); when(event.getItemInHand()).thenReturn(slots[40]); }
+    }
+    @ParameterizedTest @EnumSource(value=EquipmentSlot.class, names={"HAND", "OFF_HAND"})
+    void cancellationPreservesInventoryAndRepeatedCallbackDoesNothing(EquipmentSlot hand) {
+        hand(hand); admit(); Runnable callback = scheduler.timers.remove(); when(event.isCancelled()).thenReturn(true);
+        callback.run(); callback.run(); unchangedSource(); verify(inventory, never()).setItem(anyInt(), nullable(ItemStack.class));
+    }
+    @ParameterizedTest @EnumSource(value=EquipmentSlot.class, names={"HAND", "OFF_HAND"})
+    void creativeAfterAdmissionCannotRefill(EquipmentSlot hand) {
+        hand(hand); admit(); Runnable callback = scheduler.timers.remove(); when(player.getGameMode()).thenReturn(GameMode.CREATIVE);
+        callback.run(); callback.run(); unchangedSource(); verify(inventory, never()).setItem(anyInt(), nullable(ItemStack.class));
+    }
+    @ParameterizedTest @EnumSource(value=EquipmentSlot.class, names={"HAND", "OFF_HAND"})
+    void destinationReplacementRetainsItsExactIdentity(EquipmentSlot hand) {
+        hand(hand); admit(); Runnable callback = scheduler.timers.remove(); ItemStack replacement = new ItemStack(Material.DIRT,3);
+        slots[hand == EquipmentSlot.HAND ? 0 : 40] = replacement; callback.run(); callback.run();
+        assertSame(replacement, slots[hand == EquipmentSlot.HAND ? 0 : 40]); unchangedSource(); verify(inventory, never()).setItem(anyInt(), nullable(ItemStack.class));
+    }
+    @ParameterizedTest @EnumSource(value=EquipmentSlot.class, names={"HAND", "OFF_HAND"})
+    void successfulWholeStackReplayCannotDuplicateOrScheduleAgain(EquipmentSlot hand) {
+        hand(hand); admit(); Runnable callback=scheduler.timers.remove(); slots[hand == EquipmentSlot.HAND ? 0 : 40]=null;
+        callback.run(); callback.run(); assertNull(slots[2]); assertEquals(16,slots[hand == EquipmentSlot.HAND ? 0 : 40].getAmount());
+        assertTrue(scheduler.timers.isEmpty()); verify(inventory,times(2)).setItem(anyInt(), nullable(ItemStack.class));
+    }
+    @Test void currentDefinitionWithoutEffectRejectsFreshPlacementEvenWhileOldCloneIsActive() {
+        var definition = mock(Perk.class); when(definition.isEnabled()).thenReturn(true);
+        when(plugin.getPerkHandler().getPerk("refill")).thenReturn(definition);
+        listener.reload(); listener.place(event); assertTrue(scheduler.timers.isEmpty()); unchangedSource();
+    }
+    @Test void grantDeadlineRejectsBeforeTimerClearsActive() {
+        admit(); when(perk.getActiveDeadline()).thenReturn(System.currentTimeMillis()-1);
+        consumeAndRun(); unchangedSource(); assertTrue(perk.isActive());
+    }
+    @Test void foreverGrantKeepsItsOriginalDeadlineWhenDefinitionDurationChanges() {
+        when(perk.getActiveDeadline()).thenReturn(-1L); admit(); consumeAndRun(); assertNull(slots[2]);
+    }
 }

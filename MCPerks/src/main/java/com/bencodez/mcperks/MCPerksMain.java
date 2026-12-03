@@ -119,6 +119,7 @@ public class MCPerksMain extends AdvancedCorePlugin {
 	private com.bencodez.mcperks.listeners.AutoBlockRefillListener autoBlockRefill;
 
 	public void loadListeners() {
+		com.bencodez.mcperks.scheduling.OwnerTasks.initialize(this);
 		PluginManager pm = getServer().getPluginManager();
 
 		pm.registerEvents(new EffectListeners(this), this);
@@ -143,6 +144,7 @@ public class MCPerksMain extends AdvancedCorePlugin {
 	 */
 	@Override
 	public void onUnLoad() {
+		com.bencodez.mcperks.scheduling.OwnerTasks.shutdown(this);
 		for (Perk perk : getPerkHandler().getActivePerks()) {
 			getMcperksServerData().saveOfflinePerk(perk);
 			perk.deactivatePerk(perk.getActivater());

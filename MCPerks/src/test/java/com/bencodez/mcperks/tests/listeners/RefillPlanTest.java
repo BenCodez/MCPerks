@@ -74,15 +74,15 @@ class RefillPlanTest {
     }
     @Test void sourceCountAndMetadataChangesAreRejectedBeforeAnyMutation() {
         slots[2] = stack(8); Object plan = capture(inventory, EquipmentSlot.HAND, stack(1)); assertNotNull(plan);
-        slots[2].setAmount(7); assertFalse(apply(plan)); verify(inventory, never()).setItem(anyInt(), any());
+        slots[2].setAmount(7); assertFalse(apply(plan)); verify(inventory, never()).setItem(anyInt(), nullable(ItemStack.class));
         slots[2] = stack(8); plan = capture(inventory, EquipmentSlot.HAND, stack(1));
         org.bukkit.inventory.meta.Damageable metadata = mock(org.bukkit.inventory.meta.Damageable.class); when(metadata.clone()).thenReturn(metadata); slots[2].setItemMeta(metadata);
-        assertFalse(apply(plan)); verify(inventory, never()).setItem(anyInt(), any());
+        assertFalse(apply(plan)); verify(inventory, never()).setItem(anyInt(), nullable(ItemStack.class));
     }
     @Test void changedHotbarSlotAndOccupiedDestinationCannotRefill() {
         slots[2] = stack(8); Object plan = capture(inventory, EquipmentSlot.HAND, stack(1));
         selected = 1; assertFalse(apply(plan)); selected = 0; slots[0] = stack(1); assertFalse(apply(plan));
-        verify(inventory, never()).setItem(anyInt(), any());
+        verify(inventory, never()).setItem(anyInt(), nullable(ItemStack.class));
     }
     @Test void differentMaterialsAndArmorAreNeverSources() {
         slots[2] = new ItemStack(Material.DIRT, 4); slots[36] = stack(4);
