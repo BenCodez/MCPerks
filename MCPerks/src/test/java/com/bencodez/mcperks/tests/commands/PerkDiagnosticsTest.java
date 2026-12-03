@@ -100,6 +100,8 @@ class PerkDiagnosticsTest {
 	void reportsCurrentDefinitionAndRetainedGrantWithoutPredictingAnEvent() {
 		Perk definition = perk("Miner");
 		when(handler.getLoadedPerks()).thenReturn(Map.of("Miner", definition));
+		when(definition.hasEffect(Effect.IncreaseMiningArea)).thenReturn(true);
+		when(definition.getWhitelistedTools()).thenReturn(new ArrayList<>(List.of(Material.WOODEN_PICKAXE)));
 		Perk retained = grant(Long.MAX_VALUE);
 		when(retained.getDisabledWorlds()).thenReturn(new ArrayList<>(List.of("restricted")));
 		when(retained.isNotInDisabledWorld("regular")).thenReturn(true);
@@ -116,7 +118,8 @@ class PerkDiagnosticsTest {
 		assertTrue(has("expires "));
 		assertTrue(has("player in recipient list"));
 		assertTrue(has("FORTUNE=2"));
-		assertTrue(has("Tools: [IRON_PICKAXE]"));
+		assertTrue(has("Configured definition mining, tree harvest, and auto-plant restrictions | Tools: [WOODEN_PICKAXE]"));
+		assertTrue(has("Active grant mining, tree harvest, and auto-plant restrictions | Tools: [IRON_PICKAXE]"));
 		assertTrue(has("Allowed blocks: [STONE]"));
 		assertTrue(has("Denied blocks: [BEDROCK]"));
 		assertTrue(has("check (any grant): true"));
@@ -181,6 +184,18 @@ class PerkDiagnosticsTest {
 			run("Alex", "Miner");
 			assertTrue(has("Missing current shared PERMISSION-scope permission: example.audience"));
 			assertTrue(has("player in recipient list"));
+
+			output.clear();
+			when(definition.getPerkType()).thenReturn(PerkSystemType.PLAYER);
+			Perk retained = grants.getFirst();
+			when(retained.getPerkType()).thenReturn(scope);
+			run("Alex", "Miner");
+			assertTrue(has("Missing current shared PERMISSION-scope permission: example.audience"));
+
+			output.clear();
+			when(handler.getLoadedPerks()).thenReturn(Map.of());
+			run("Alex", "Miner");
+			assertTrue(has("Missing current shared PERMISSION-scope permission: example.audience"));
 		} finally {
 			scope.setPermissionRequired(original);
 		}

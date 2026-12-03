@@ -87,13 +87,16 @@ public final class PerkDiagnostics implements CommandExecutor {
 			if (!player.hasPermission(activationPermission) && !player.hasPermission("MCPerks.AllPerks")) {
 				sender.sendMessage("Missing self-activation permission: " + activationPermission + " or MCPerks.AllPerks");
 			}
-			if (definition.getPerkType() == PerkSystemType.PERMISSION) {
-				String audiencePermission = definition.getPerkType().getPermissionRequired();
-				if (!audiencePermission.isBlank() && !player.hasPermission(audiencePermission)) {
-					sender.sendMessage("Missing current shared PERMISSION-scope permission: " + audiencePermission);
-				}
-			}
 			describe(sender, "Configured definition", definition, world);
+		}
+
+		boolean permissionScope = (definition != null && definition.getPerkType() == PerkSystemType.PERMISSION)
+				|| matching.stream().anyMatch(grant -> grant.getPerkType() == PerkSystemType.PERMISSION);
+		if (permissionScope) {
+			String audiencePermission = PerkSystemType.PERMISSION.getPermissionRequired();
+			if (!audiencePermission.isBlank() && !player.hasPermission(audiencePermission)) {
+				sender.sendMessage("Missing current shared PERMISSION-scope permission: " + audiencePermission);
+			}
 		}
 
 		if (matching.isEmpty()) {
@@ -126,16 +129,16 @@ public final class PerkDiagnostics implements CommandExecutor {
 				+ (perk.isNotInDisabledWorld(world) ? "" : " (current world disabled)"));
 		if (perk.hasEffect(Effect.TreeHarvest) || perk.hasEffect(Effect.AutoPlant)
 				|| perk.hasEffect(Effect.IncreaseMiningArea)) {
-			sender.sendMessage("Mining, tree harvest, and auto-plant restrictions | Tools: " + perk.getWhitelistedTools()
+			sender.sendMessage(source + " mining, tree harvest, and auto-plant restrictions | Tools: " + perk.getWhitelistedTools()
 					+ " | Allowed blocks: " + perk.getWhitelistedBlocks()
 					+ " | Denied blocks: " + perk.getBlacklistedBlocks()
 					+ " | Required enchantments: " + perk.getRequiredEnchants());
 		}
 		if (perk.hasEffect(Effect.Fortune)) {
-			sender.sendMessage("Fortune blocks: " + perk.getBlocks());
+			sender.sendMessage(source + " Fortune blocks: " + perk.getBlocks());
 		}
 		if (perk.hasEffect(Effect.Fly)) {
-			sender.sendMessage("Fly worlds: " + perk.getFlyWorlds());
+			sender.sendMessage(source + " Fly worlds: " + perk.getFlyWorlds());
 		}
 	}
 
