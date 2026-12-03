@@ -44,6 +44,7 @@ final class VeinMining {
         try {
             Player.class.getMethod("breakBlock", Block.class);
             World.class.getMethod("getMinHeight");
+            Block.class.getMethod("isPreferredTool", ItemStack.class);
             return true;
         } catch (NoSuchMethodException unavailable) {
             return false;
@@ -73,7 +74,7 @@ final class VeinMining {
 
         var inventory = player.getInventory();
         ItemStack tool = inventory.getItemInMainHand();
-        if (tool.getType() == Material.AIR || tool.getAmount() != 1) return;
+        if (tool.getType() == Material.AIR || tool.getAmount() != 1 || !origin.isPreferredTool(tool)) return;
         for (Perk active : plugin.getPerkHandler().getActivePerks()) {
             if (!eligible(active, player)) continue;
             Perk definition = plugin.getPerkHandler().getPerk(active.getPerk());
@@ -93,7 +94,7 @@ final class VeinMining {
         Player player = event.getPlayer();
         Vein vein = pending.get(player.getUniqueId());
         Block block = event.getBlock();
-        if (vein == null || vein.player != player || vein.broken != 0 || vein.confirmed
+        if (vein == null || event.getItems().isEmpty() || vein.player != player || vein.broken != 0 || vein.confirmed
                 || vein.world != block.getWorld() || !vein.origin.equals(Position.of(block))
                 || vein.ore != event.getBlockState().getType() || vein.event.isCancelled()
                 || player.getInventory().getHeldItemSlot() != vein.slot) return;
@@ -225,7 +226,8 @@ final class VeinMining {
                 if (!next.loaded(world)) continue;
                 Block block = next.block(world);
                 if (block.getType() != ore || block.hasMetadata("Placed")) continue;
-                if (player.getLocation().distanceSquared(block.getLocation()) > 16 * 16) return false;
+                if (!block.isPreferredTool(current)
+                        || player.getLocation().distanceSquared(block.getLocation()) > 16 * 16) return false;
                 ItemStack before = current.clone();
                 nativeBreaks.add(id);
                 try {

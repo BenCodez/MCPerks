@@ -33,8 +33,8 @@ same material. Missing or empty material and tool lists allow ores (including
 ancient debris) and pickaxes, respectively. The usual perk block, tool,
 required enchantment and disabled-world restrictions also apply.
 
-The original break must reach the server's item-drop event before VeinMining
-starts. Inventory clicks, drags, drops, hand swaps and slot changes end a
+The held tool must be suitable for the ore and the original break must yield
+a server-reported item drop before VeinMining starts. Inventory clicks, drags, drops, hand swaps and slot changes end a
 pending vein. A plugin's direct same-slot replacement with an identical item
 can be indistinguishable through the Bukkit inventory API.
 

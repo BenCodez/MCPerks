@@ -20,6 +20,7 @@ import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockDropItemEvent;
@@ -156,6 +157,32 @@ class VeinMiningTest {
     }
 
     @Test
+    void wrongTierPickaxeCannotStartTheVein() throws Exception {
+        try (var fixture = new Fixture()) {
+            ItemStack woodenPickaxe = mock(ItemStack.class);
+            when(woodenPickaxe.getType()).thenReturn(Material.WOODEN_PICKAXE);
+            when(woodenPickaxe.getAmount()).thenReturn(1);
+            when(fixture.inventory.getItemInMainHand()).thenReturn(woodenPickaxe);
+            when(fixture.origin.isPreferredTool(woodenPickaxe)).thenReturn(false);
+            fixture.admit();
+            assertTrue(fixture.tasks.isEmpty());
+        }
+    }
+
+    @Test
+    void emptyOriginDropEventCannotStartTheVein() throws Exception {
+        try (var fixture = new Fixture()) {
+            fixture.ore(1);
+            fixture.admit();
+            when(fixture.origin.getType()).thenReturn(Material.AIR);
+            fixture.confirm(fixture.origin, List.of());
+            fixture.tick();
+            verify(fixture.player, never()).breakBlock(any());
+            assertTrue(fixture.tasks.isEmpty());
+        }
+    }
+
+    @Test
     void brokenToolDoesNotAdvanceTheBatch() throws Exception {
         try (var fixture = new Fixture()) {
             Block first = fixture.ore(1);
@@ -265,6 +292,7 @@ class VeinMiningTest {
         Block ore(int x) {
             Block block = mock(Block.class);
             when(block.getType()).thenReturn(ORE);
+            when(block.isPreferredTool(any())).thenReturn(true);
             when(block.getWorld()).thenReturn(world);
             when(block.getX()).thenReturn(x);
             when(block.getY()).thenReturn(64);
@@ -290,9 +318,13 @@ class VeinMiningTest {
         }
 
         void confirm(Block block) {
+            confirm(block, List.of(mock(Item.class)));
+        }
+
+        void confirm(Block block, List<Item> drops) {
             BlockState before = mock(BlockState.class);
             when(before.getType()).thenReturn(ORE);
-            listener.onVeinOriginDrop(new BlockDropItemEvent(block, before, player, List.of()));
+            listener.onVeinOriginDrop(new BlockDropItemEvent(block, before, player, drops));
         }
 
         void tick() {
