@@ -124,7 +124,10 @@ class VeinMiningTest {
                 case "expiry" -> when(fixture.perk.hasUnexpiredActivation(anyLong())).thenReturn(false);
                 case "removed" -> fixture.active.clear();
                 case "disabledWorld" -> when(fixture.perk.isNotInDisabledWorld("world")).thenReturn(false);
-                case "reload" -> fixture.listener.resetVeinMining();
+                case "reload" -> {
+                    fixture.listener.beginVeinReload();
+                    fixture.listener.endVeinReload();
+                }
                 case "reconnect" -> fixture.listener.onDisconnect(new PlayerQuitEvent(fixture.player, ""));
                 case "world" -> fixture.listener.onVeinWorldChange(new PlayerChangedWorldEvent(fixture.player, fixture.world));
                 case "slot" -> fixture.listener.onVeinSlotChange(new PlayerItemHeldEvent(fixture.player, 0, 1));
@@ -140,6 +143,22 @@ class VeinMiningTest {
             fixture.tick();
             verify(fixture.player, never()).breakBlock(any());
             assertTrue(fixture.tasks.isEmpty());
+        }
+    }
+
+    @Test
+    void refusesAdmissionUntilAllReloadsComplete() throws Exception {
+        try (var fixture = new Fixture()) {
+            var reloadStarted = java.util.concurrent.CompletableFuture.runAsync(() -> {
+                fixture.listener.beginVeinReload();
+                fixture.listener.beginVeinReload();
+                fixture.listener.endVeinReload();
+            });
+            reloadStarted.join();
+            fixture.admit();
+            assertTrue(fixture.tasks.isEmpty());
+            java.util.concurrent.CompletableFuture.runAsync(fixture.listener::endVeinReload).join();
+            fixture.start();
         }
     }
 

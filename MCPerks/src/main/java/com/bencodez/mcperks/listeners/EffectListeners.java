@@ -343,8 +343,12 @@ public class EffectListeners implements Listener {
 		veinMining.admit(event);
 	}
 
-	public void resetVeinMining() {
-		veinMining.reset();
+	public void beginVeinReload() {
+		veinMining.beginReload();
+	}
+
+	public void endVeinReload() {
+		veinMining.endReload();
 	}
 
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

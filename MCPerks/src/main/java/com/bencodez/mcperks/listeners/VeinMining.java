@@ -2,12 +2,12 @@ package com.bencodez.mcperks.listeners;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.bukkit.GameMode;
 import org.bukkit.Material;
@@ -33,8 +33,11 @@ final class VeinMining {
     private static final int CHECKS_PER_TICK = 12;
 
     private final MCPerksMain plugin;
-    private final Map<UUID, Vein> pending = new HashMap<>();
+    private final Map<UUID, Vein> pending = new ConcurrentHashMap<>();
     private final Set<UUID> nativeBreaks = new HashSet<>();
+    private volatile ReloadState reloadState = new ReloadState(0);
+
+    private record ReloadState(int inFlight) {}
 
     VeinMining(MCPerksMain plugin) {
         this.plugin = plugin;
@@ -55,8 +58,19 @@ final class VeinMining {
         return nativeBreaks.contains(player.getUniqueId());
     }
 
-    void reset() {
-        pending.clear();
+    synchronized void beginReload() {
+        reloadState = new ReloadState(reloadState.inFlight() + 1);
+    }
+
+    synchronized void endReload() {
+        reloadState = new ReloadState(reloadState.inFlight() - 1);
+    }
+
+    // The definition map is rebuilt off-thread. Share the short admission lock
+    // with beginReload, so the lookup cannot overlap a reload.
+    private synchronized Perk definition(Perk active, ReloadState admitted) {
+        return reloadState == admitted && admitted.inFlight() == 0
+                ? plugin.getPerkHandler().getPerk(active.getPerk()) : null;
     }
 
     void stop(Player player) {
@@ -64,7 +78,8 @@ final class VeinMining {
     }
 
     void admit(BlockBreakEvent event) {
-        if (event.isCancelled() || !NATIVE_BREAK_AVAILABLE || plugin.getBukkitScheduler().getFoliaLib().isFolia()) return;
+        ReloadState admitted = reloadState;
+        if (admitted.inFlight() != 0 || event.isCancelled() || !NATIVE_BREAK_AVAILABLE || plugin.getBukkitScheduler().getFoliaLib().isFolia()) return;
         Player player = event.getPlayer();
         Block origin = event.getBlock();
         Material ore = origin.getType();
@@ -77,13 +92,13 @@ final class VeinMining {
         if (tool.getType() == Material.AIR || tool.getAmount() != 1 || !origin.isPreferredTool(tool)) return;
         for (Perk active : plugin.getPerkHandler().getActivePerks()) {
             if (!eligible(active, player)) continue;
-            Perk definition = plugin.getPerkHandler().getPerk(active.getPerk());
+            Perk definition = definition(active, admitted);
             if (definition == null || !definition.hasEffect(Effect.VeinMining)
                     || !definition.isNotInDisabledWorld(player.getWorld().getName())) continue;
             VeinOptions options = definition.getVeinOptions();
             if (options.blocks() <= 1 || !options.allows(ore, tool.getType())
                     || !allowsMining(definition, ore, tool)) continue;
-            Vein vein = new Vein(event, active, options, tool.clone(), inventory.getHeldItemSlot());
+            Vein vein = new Vein(event, active, options, tool.clone(), inventory.getHeldItemSlot(), admitted);
             pending.put(player.getUniqueId(), vein);
             vein.schedule();
             return;
@@ -94,7 +109,7 @@ final class VeinMining {
         Player player = event.getPlayer();
         Vein vein = pending.get(player.getUniqueId());
         Block block = event.getBlock();
-        if (vein == null || event.getItems().isEmpty() || vein.player != player || vein.broken != 0 || vein.confirmed
+        if (vein == null || reloadState != vein.admitted || event.getItems().isEmpty() || vein.player != player || vein.broken != 0 || vein.confirmed
                 || vein.world != block.getWorld() || !vein.origin.equals(Position.of(block))
                 || vein.ore != event.getBlockState().getType() || vein.event.isCancelled()
                 || player.getInventory().getHeldItemSlot() != vein.slot) return;
@@ -166,13 +181,14 @@ final class VeinMining {
         private final Perk perk;
         private final VeinOptions options;
         private final int slot;
+        private final ReloadState admitted;
         private final Deque<Position> frontier = new ArrayDeque<>();
         private final Set<Position> seen = new HashSet<>();
         private ItemStack tool;
         private int broken;
         private boolean confirmed;
 
-        Vein(BlockBreakEvent event, Perk perk, VeinOptions options, ItemStack tool, int slot) {
+        Vein(BlockBreakEvent event, Perk perk, VeinOptions options, ItemStack tool, int slot, ReloadState admitted) {
             this.event = event;
             this.player = event.getPlayer();
             this.id = player.getUniqueId();
@@ -184,6 +200,7 @@ final class VeinMining {
             this.options = options;
             this.tool = tool;
             this.slot = slot;
+            this.admitted = admitted;
             seen.add(origin);
         }
 
@@ -204,7 +221,7 @@ final class VeinMining {
         }
 
         private boolean step() {
-            if (!confirmed || pending.get(id) != this || !player.isOnline() || player.getWorld() != world
+            if (!confirmed || reloadState != admitted || pending.get(id) != this || !player.isOnline() || player.getWorld() != world
                     || player.getGameMode() != GameMode.SURVIVAL || event.isCancelled()
                     || !plugin.getPerkHandler().getActivePerks().contains(perk) || !eligible(perk, player)
                     || player.getInventory().getHeldItemSlot() != slot) return false;
@@ -229,13 +246,14 @@ final class VeinMining {
                 if (!block.isPreferredTool(current)
                         || player.getLocation().distanceSquared(block.getLocation()) > 16 * 16) return false;
                 ItemStack before = current.clone();
+                if (reloadState != admitted) return false;
                 nativeBreaks.add(id);
                 try {
                     if (!player.breakBlock(block)) return false;
                 } finally {
                     nativeBreaks.remove(id);
                 }
-                if (++broken >= options.blocks() || pending.get(id) != this
+                if (++broken >= options.blocks() || reloadState != admitted || pending.get(id) != this
                         || player.getInventory().getHeldItemSlot() != slot) return false;
                 ItemStack after = player.getInventory().getItemInMainHand();
                 if (!matchesAfterBreak(before, after)) return false;
