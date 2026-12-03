@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.bukkit.GameMode;
@@ -34,10 +35,12 @@ final class VeinMining {
 
     private final MCPerksMain plugin;
     private final Map<UUID, Vein> pending = new ConcurrentHashMap<>();
-    private final Set<UUID> nativeBreaks = new HashSet<>();
+    private volatile NativeBreak nativeBreak;
     private volatile ReloadState reloadState = new ReloadState(0);
 
     private record ReloadState(int inFlight) {}
+
+    private record NativeBreak(UUID player, Thread owner, CompletableFuture<Void> finished) {}
 
     VeinMining(MCPerksMain plugin) {
         this.plugin = plugin;
@@ -55,11 +58,31 @@ final class VeinMining {
     }
 
     boolean isNativeBreak(Player player) {
-        return nativeBreaks.contains(player.getUniqueId());
+        NativeBreak active = nativeBreak;
+        return active != null && active.player().equals(player.getUniqueId());
     }
 
-    synchronized void beginReload() {
-        reloadState = new ReloadState(reloadState.inFlight() + 1);
+    void beginReload() {
+        NativeBreak active;
+        synchronized (this) {
+            reloadState = new ReloadState(reloadState.inFlight() + 1);
+            active = nativeBreak;
+        }
+        // Wait outside the admission lock for a break that won the race.
+        // A reload invoked by that break's own event callback is already on its owner.
+        if (active != null && active.owner() != Thread.currentThread()) active.finished().join();
+    }
+
+    private synchronized boolean beginNativeBreak(UUID player, ReloadState admitted) {
+        if (reloadState != admitted || nativeBreak != null) return false;
+        nativeBreak = new NativeBreak(player, Thread.currentThread(), new CompletableFuture<>());
+        return true;
+    }
+
+    private synchronized void endNativeBreak() {
+        NativeBreak completed = nativeBreak;
+        nativeBreak = null;
+        completed.finished().complete(null);
     }
 
     synchronized void endReload() {
@@ -246,12 +269,11 @@ final class VeinMining {
                 if (!block.isPreferredTool(current)
                         || player.getLocation().distanceSquared(block.getLocation()) > 16 * 16) return false;
                 ItemStack before = current.clone();
-                if (reloadState != admitted) return false;
-                nativeBreaks.add(id);
+                if (!beginNativeBreak(id, admitted)) return false;
                 try {
                     if (!player.breakBlock(block)) return false;
                 } finally {
-                    nativeBreaks.remove(id);
+                    endNativeBreak();
                 }
                 if (++broken >= options.blocks() || reloadState != admitted || pending.get(id) != this
                         || player.getInventory().getHeldItemSlot() != slot) return false;

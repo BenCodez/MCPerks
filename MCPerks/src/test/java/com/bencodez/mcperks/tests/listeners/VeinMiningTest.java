@@ -10,7 +10,11 @@ import java.util.HashMap;
 import java.util.Deque;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -149,7 +153,7 @@ class VeinMiningTest {
     @Test
     void refusesAdmissionUntilAllReloadsComplete() throws Exception {
         try (var fixture = new Fixture()) {
-            var reloadStarted = java.util.concurrent.CompletableFuture.runAsync(() -> {
+            var reloadStarted = CompletableFuture.runAsync(() -> {
                 fixture.listener.beginVeinReload();
                 fixture.listener.beginVeinReload();
                 fixture.listener.endVeinReload();
@@ -157,8 +161,37 @@ class VeinMiningTest {
             reloadStarted.join();
             fixture.admit();
             assertTrue(fixture.tasks.isEmpty());
-            java.util.concurrent.CompletableFuture.runAsync(fixture.listener::endVeinReload).join();
+            CompletableFuture.runAsync(fixture.listener::endVeinReload).join();
             fixture.start();
+        }
+    }
+
+    @Test
+    void asynchronousReloadWaitsForAnAdmittedNativeBreakAndRetiresItsContinuation() throws Exception {
+        try (var fixture = new Fixture()) {
+            Block first = fixture.ore(1);
+            Block second = fixture.ore(2);
+            var reload = new CompletableFuture<Void>();
+            var entered = new CountDownLatch(1);
+            Thread reloadThread = new Thread(() -> {
+                entered.countDown();
+                fixture.listener.beginVeinReload();
+                fixture.listener.endVeinReload();
+                reload.complete(null);
+            });
+            when(fixture.player.breakBlock(first)).thenAnswer(call -> {
+                reloadThread.start();
+                assertTrue(entered.await(2, TimeUnit.SECONDS));
+                assertThrows(TimeoutException.class, () -> reload.get(100, TimeUnit.MILLISECONDS));
+                return true;
+            });
+
+            fixture.start();
+            fixture.tick();
+            reload.get(2, TimeUnit.SECONDS);
+            while (!fixture.tasks.isEmpty()) fixture.tick();
+            verify(fixture.player).breakBlock(first);
+            verify(fixture.player, never()).breakBlock(second);
         }
     }
 
