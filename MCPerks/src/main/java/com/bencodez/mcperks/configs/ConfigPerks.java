@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -253,9 +254,15 @@ public class ConfigPerks {
 		return (ArrayList<String>) getData(perk).getList("MCMMOSkills", new ArrayList<String>());
 	}
 
-	@SuppressWarnings("unchecked")
 	public ArrayList<String> getPerkDisabledWorlds(String perk) {
-		return (ArrayList<String>) getData(perk).getList("DisabledWorlds", plugin.getConfigFile().getDisabledWorlds());
+		return getPerkDisabledWorlds(perk, ignored -> {});
+	}
+
+	@SuppressWarnings("unchecked")
+	public ArrayList<String> getPerkDisabledWorlds(String perk, Consumer<Boolean> invalidOverride) {
+		FileConfiguration config = getData(perk);
+		invalidOverride.accept(config.contains("DisabledWorlds") && !config.isList("DisabledWorlds"));
+		return (ArrayList<String>) config.getList("DisabledWorlds", plugin.getConfigFile().getDisabledWorlds());
 	}
 
 	public String getPerkName(String perk) {

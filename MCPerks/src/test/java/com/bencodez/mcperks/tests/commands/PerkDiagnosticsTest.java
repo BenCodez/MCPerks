@@ -210,6 +210,11 @@ class PerkDiagnosticsTest {
 		Perk definition = perk("Flight");
 		when(definition.getEffects()).thenReturn(new ArrayList<>(List.of(Effect.Fly)));
 		when(handler.getLoadedPerks()).thenReturn(Map.of("Flight", definition));
+		Perk active = grant(-1);
+		when(active.getPerk()).thenReturn("Flight");
+		when(active.getEffects()).thenReturn(new ArrayList<>(List.of(Effect.Fly)));
+		when(active.getFlyWorlds()).thenReturn(new ArrayList<>(List.of("flight_world")));
+		grants.add(active);
 		when(handler.effectActive(Effect.Fly, PLAYER_ID.toString(), "regular")).thenReturn(true);
 		EffectHandler effects = mock(EffectHandler.class);
 		when(plugin.getEffectHandler()).thenReturn(effects);
@@ -238,6 +243,19 @@ class PerkDiagnosticsTest {
 		assertTrue(has("listener recipient/world check unavailable due to invalid DisabledWorlds"));
 		verify(malformed, never()).isNotInDisabledWorld(anyString());
 		verify(handler, never()).effectActive(Effect.Fortune, PLAYER_ID.toString(), "regular");
+	}
+
+	@Test
+	void identifiesInvalidOverrideSeparatelyFromEffectiveWorlds() {
+		Perk definition = perk("Miner");
+		when(definition.isInvalidDisabledWorldsOverride()).thenReturn(true);
+		when(definition.getDisabledWorlds()).thenReturn(List.of("default_world"));
+		when(handler.getLoadedPerks()).thenReturn(Map.of("Miner", definition));
+
+		run("Alex", "Miner");
+
+		assertTrue(has("invalid DisabledWorlds override: expected a list. Using global defaults."));
+		assertTrue(has("Disabled worlds: [default_world]"));
 	}
 
 	private Perk perk(String name) {

@@ -130,6 +130,9 @@ public final class PerkDiagnostics implements CommandExecutor {
 	}
 
 	private static void describe(CommandSender sender, String source, Perk perk, String world) {
+		if (perk.isInvalidDisabledWorldsOverride()) {
+			sender.sendMessage(source + " invalid DisabledWorlds override: expected a list. Using global defaults.");
+		}
 		String worldStatus = hasInvalidWorlds(perk) ? " (invalid configuration: expected world names)"
 				: perk.isNotInDisabledWorld(world) ? "" : " (current world disabled)";
 		sender.sendMessage(source + " effects: " + perk.getEffects() + " | Disabled worlds: "

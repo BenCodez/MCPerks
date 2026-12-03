@@ -141,6 +141,9 @@ public class Perk {
 	private ArrayList<String> disabledWorlds;
 
 	@Getter
+	private boolean invalidDisabledWorldsOverride;
+
+	@Getter
 	private int reActivateEffectsTimer;
 
 	@Getter
@@ -182,6 +185,7 @@ public class Perk {
 		blackedListedMobs = perk.blackedListedMobs;
 		whitelistedTools = perk.whitelistedTools;
 		disabledWorlds = perk.disabledWorlds;
+		invalidDisabledWorldsOverride = perk.invalidDisabledWorldsOverride;
 		blacklistedBlocks = perk.blacklistedBlocks;
 		whitelistedBlocks = perk.whitelistedBlocks;
 		onlyGiveOnce = perk.onlyGiveOnce;
@@ -256,7 +260,8 @@ public class Perk {
 			effects.add(effect);
 		}
 
-		disabledWorlds = ConfigPerks.getInstance().getPerkDisabledWorlds(perk);
+		disabledWorlds = ConfigPerks.getInstance().getPerkDisabledWorlds(perk,
+				invalid -> invalidDisabledWorldsOverride = invalid);
 		whitelistedBlocks = ConfigPerks.getInstance().getPerkWhiteListedBlocks(perk);
 		blacklistedBlocks = ConfigPerks.getInstance().getPerkBlackListedBlocks(perk);
 		onlyGiveOnce = ConfigPerks.getInstance().getOnlyGiveOnce(perk);
