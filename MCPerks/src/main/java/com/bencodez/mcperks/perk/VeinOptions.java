@@ -6,6 +6,9 @@ import org.bukkit.configuration.file.FileConfiguration;
 
 public record VeinOptions(int blocks, int distance, List<String> materials, List<String> tools) {
     static VeinOptions read(FileConfiguration config) {
+        if (config.contains("VeinMining") && !config.isConfigurationSection("VeinMining")) {
+            return new VeinOptions(1, 1, List.of(), List.of());
+        }
         return new VeinOptions(limit(config, "MaxBlocks", 8, 32), limit(config, "MaxDistance", 4, 8),
                 materials(config, "Materials"), materials(config, "Tools"));
     }

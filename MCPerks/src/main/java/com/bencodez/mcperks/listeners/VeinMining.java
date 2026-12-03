@@ -17,6 +17,7 @@ import org.bukkit.block.Block;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
 
@@ -88,6 +89,21 @@ final class VeinMining {
         }
     }
 
+    void confirm(BlockDropItemEvent event) {
+        Player player = event.getPlayer();
+        Vein vein = pending.get(player.getUniqueId());
+        Block block = event.getBlock();
+        if (vein == null || vein.player != player || vein.broken != 0 || vein.confirmed
+                || vein.world != block.getWorld() || !vein.origin.equals(Position.of(block))
+                || vein.ore != event.getBlockState().getType() || vein.event.isCancelled()
+                || player.getInventory().getHeldItemSlot() != vein.slot) return;
+        ItemStack tool = player.getInventory().getItemInMainHand();
+        if (matchesAfterBreak(vein.tool, tool)) {
+            vein.tool = tool.clone();
+            vein.confirmed = true;
+        }
+    }
+
     private boolean eligible(Perk perk, Player player) {
         if (!perk.hasEffect(Effect.VeinMining)
                 || !perk.getEffectedPlayers().contains(player.getUniqueId().toString())
@@ -122,6 +138,10 @@ final class VeinMining {
     }
 
     private record Position(int x, int y, int z) {
+        static Position of(Block block) {
+            return new Position(block.getX(), block.getY(), block.getZ());
+        }
+
         boolean loaded(World world) {
             return y >= world.getMinHeight() && y < world.getMaxHeight() && world.isChunkLoaded(x >> 4, z >> 4);
         }
@@ -149,6 +169,7 @@ final class VeinMining {
         private final Set<Position> seen = new HashSet<>();
         private ItemStack tool;
         private int broken;
+        private boolean confirmed;
 
         Vein(BlockBreakEvent event, Perk perk, VeinOptions options, ItemStack tool, int slot) {
             this.event = event;
@@ -156,7 +177,7 @@ final class VeinMining {
             this.id = player.getUniqueId();
             Block block = event.getBlock();
             this.world = block.getWorld();
-            this.origin = new Position(block.getX(), block.getY(), block.getZ());
+            this.origin = Position.of(block);
             this.ore = block.getType();
             this.perk = perk;
             this.options = options;
@@ -182,23 +203,21 @@ final class VeinMining {
         }
 
         private boolean step() {
-            if (pending.get(id) != this || !player.isOnline() || player.getWorld() != world
+            if (!confirmed || pending.get(id) != this || !player.isOnline() || player.getWorld() != world
                     || player.getGameMode() != GameMode.SURVIVAL || event.isCancelled()
                     || !plugin.getPerkHandler().getActivePerks().contains(perk) || !eligible(perk, player)
                     || player.getInventory().getHeldItemSlot() != slot) return false;
 
             ItemStack current = player.getInventory().getItemInMainHand();
+            if (!tool.equals(current)) return false;
             if (broken == 0) {
-                if (!origin.loaded(world) || !matchesAfterBreak(tool, current)) return false;
+                if (!origin.loaded(world)) return false;
                 Material remaining = origin.block(world).getType();
                 if (remaining != Material.AIR && remaining != Material.CAVE_AIR && remaining != Material.VOID_AIR) {
                     return false;
                 }
                 broken = 1;
-                tool = current.clone();
                 expand(origin);
-            } else if (!tool.equals(current)) {
-                return false;
             }
 
             for (int checks = 0; checks < CHECKS_PER_TICK && !frontier.isEmpty(); checks++) {

@@ -30,7 +30,10 @@ import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemDamageEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -148,6 +151,11 @@ public class EffectListeners implements Listener {
 			event.setCancelled(true);
 			return;
 		}
+	}
+
+	@EventHandler(priority = EventPriority.LOWEST)
+	public void onVeinOriginDrop(BlockDropItemEvent event) {
+		veinMining.confirm(event);
 	}
 
 	@EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -347,6 +355,21 @@ public class EffectListeners implements Listener {
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void onVeinHandSwap(PlayerSwapHandItemsEvent event) {
 		veinMining.stop(event.getPlayer());
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onVeinItemDrop(PlayerDropItemEvent event) {
+		veinMining.stop(event.getPlayer());
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onVeinInventoryClick(InventoryClickEvent event) {
+		if (event.getWhoClicked() instanceof Player player) veinMining.stop(player);
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onVeinInventoryDrag(InventoryDragEvent event) {
+		if (event.getWhoClicked() instanceof Player player) veinMining.stop(player);
 	}
 
 	@EventHandler

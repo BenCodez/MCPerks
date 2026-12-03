@@ -17,10 +17,14 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockState;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDropItemEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -108,7 +112,7 @@ class VeinMiningTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"cancel", "origin", "expiry", "removed", "disabledWorld", "reload",
-            "reconnect", "world", "slot", "tool"})
+            "reconnect", "world", "slot", "tool", "inventoryClick", "drop"})
     void changesBeforeExecutionRetireTheBatch(String change) throws Exception {
         try (var fixture = new Fixture()) {
             fixture.ore(1);
@@ -123,9 +127,28 @@ class VeinMiningTest {
                 case "reconnect" -> fixture.listener.onDisconnect(new PlayerQuitEvent(fixture.player, ""));
                 case "world" -> fixture.listener.onVeinWorldChange(new PlayerChangedWorldEvent(fixture.player, fixture.world));
                 case "slot" -> fixture.listener.onVeinSlotChange(new PlayerItemHeldEvent(fixture.player, 0, 1));
+                case "inventoryClick" -> {
+                    InventoryClickEvent click = mock(InventoryClickEvent.class);
+                    when(click.getWhoClicked()).thenReturn(fixture.player);
+                    fixture.listener.onVeinInventoryClick(click);
+                }
+                case "drop" -> fixture.listener.onVeinItemDrop(new PlayerDropItemEvent(fixture.player, null));
                 case "tool" -> when(fixture.inventory.getItemInMainHand()).thenReturn(mock(ItemStack.class));
                 default -> fail(change);
             }
+            fixture.tick();
+            verify(fixture.player, never()).breakBlock(any());
+            assertTrue(fixture.tasks.isEmpty());
+        }
+    }
+
+    @Test
+    void unrelatedOriginRemovalWithoutMatchingDropEventCannotStartTheVein() throws Exception {
+        try (var fixture = new Fixture()) {
+            Block neighbor = fixture.ore(1);
+            fixture.admit();
+            when(fixture.origin.getType()).thenReturn(Material.AIR);
+            fixture.confirm(neighbor);
             fixture.tick();
             verify(fixture.player, never()).breakBlock(any());
             assertTrue(fixture.tasks.isEmpty());
@@ -168,6 +191,8 @@ class VeinMiningTest {
         assertEquals(1, invalid.blocks());
         assertEquals(8, invalid.distance());
         assertFalse(invalid.allows(ORE, Material.IRON_PICKAXE));
+        config.set("VeinMining", false);
+        assertEquals(1, ((VeinOptions) read.invoke(null, config)).blocks());
     }
 
     @Test
@@ -261,6 +286,13 @@ class VeinMiningTest {
             admit();
             assertEquals(1, tasks.size());
             when(origin.getType()).thenReturn(Material.AIR);
+            confirm(origin);
+        }
+
+        void confirm(Block block) {
+            BlockState before = mock(BlockState.class);
+            when(before.getType()).thenReturn(ORE);
+            listener.onVeinOriginDrop(new BlockDropItemEvent(block, before, player, List.of()));
         }
 
         void tick() {
