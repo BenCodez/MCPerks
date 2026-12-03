@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.Map.Entry;
+import java.util.function.Predicate;
 
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
@@ -209,9 +210,13 @@ public class EffectListeners implements Listener {
 		return experienceAmount;
 	}
 
-	@SuppressWarnings("deprecation")
 	@EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
 	public void onBlockBreak(BlockBreakEvent event) {
+		onBlockBreak(event, block -> Tag.LOGS.isTagged(block.getType()));
+	}
+
+	@SuppressWarnings("deprecation")
+	void onBlockBreak(BlockBreakEvent event, Predicate<Block> isLog) {
 		Player player = event.getPlayer();
 		if (!event.isCancelled()) {
 			for (BlockBreakEvent e : plugin.getEffectHandler().getBlockBreakEvents()) {
@@ -221,10 +226,11 @@ public class EffectListeners implements Listener {
 				}
 			}
 
+			var suppressed = plugin.getConfigFile().getPrecisionSuppressedEffects(player.isSneaking());
 			Block blockBroken;
 			Collection<ItemStack> var5;
 
-			if (Tag.LOGS.isTagged(event.getBlock().getType())) {
+			if (!suppressed.contains(Effect.TreeHarvest) && isLog.test(event.getBlock())) {
 				if (plugin.getPerkHandler().effectActive(Effect.TreeHarvest, player.getUniqueId().toString(),
 						player.getWorld().getName())) {
 					boolean found = false;
@@ -245,7 +251,8 @@ public class EffectListeners implements Listener {
 				}
 			}
 
-			if (plugin.getPerkHandler().effectActive(Effect.AutoPlant, player.getUniqueId().toString(),
+			if (!suppressed.contains(Effect.AutoPlant)
+					&& plugin.getPerkHandler().effectActive(Effect.AutoPlant, player.getUniqueId().toString(),
 					player.getWorld().getName())) {
 				boolean found = false;
 				for (Perk active : plugin.getPerkHandler().getActivePerks()) {
@@ -266,7 +273,8 @@ public class EffectListeners implements Listener {
 
 			}
 
-			if (plugin.getPerkHandler().effectActive(Effect.Fortune, player.getUniqueId().toString(),
+			if (!suppressed.contains(Effect.Fortune)
+					&& plugin.getPerkHandler().effectActive(Effect.Fortune, player.getUniqueId().toString(),
 					player.getWorld().getName())) {
 				for (Perk active : plugin.getPerkHandler().getActivePerks()) {
 					if (active.getEffects().contains(Effect.Fortune)) {
@@ -287,7 +295,8 @@ public class EffectListeners implements Listener {
 				}
 			}
 
-			if (plugin.getPerkHandler().effectActive(Effect.Farmer, player.getUniqueId().toString(),
+			if (!suppressed.contains(Effect.Farmer)
+					&& plugin.getPerkHandler().effectActive(Effect.Farmer, player.getUniqueId().toString(),
 					player.getWorld().getName())) {
 				for (Perk active : plugin.getPerkHandler().getActivePerks()) {
 					if (active.getEffects().contains(Effect.Farmer)) {
@@ -305,7 +314,8 @@ public class EffectListeners implements Listener {
 				}
 			}
 
-			if (plugin.getPerkHandler().effectActive(Effect.IncreaseMiningArea, player.getUniqueId().toString(),
+			if (!suppressed.contains(Effect.IncreaseMiningArea)
+					&& plugin.getPerkHandler().effectActive(Effect.IncreaseMiningArea, player.getUniqueId().toString(),
 					player.getWorld().getName())) {
 				boolean found = false;
 				for (Perk active : plugin.getPerkHandler().getActivePerks()) {

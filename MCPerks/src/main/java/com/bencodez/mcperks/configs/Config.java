@@ -5,6 +5,7 @@ package com.bencodez.mcperks.configs;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -13,6 +14,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 
 import com.bencodez.mcperks.MCPerksMain;
+import com.bencodez.mcperks.perk.Effect;
 import com.bencodez.mcperks.perk.PerkSystemType;
 import com.bencodez.simpleapi.file.YMLFile;
 
@@ -28,6 +30,25 @@ public class Config extends YMLFile {
 	public Config(MCPerksMain plugin) {
 		super(plugin, new File(plugin.getDataFolder(), "Config.yml"));
 		this.plugin = plugin;
+	}
+
+	public Set<Effect> getPrecisionSuppressedEffects(boolean sneaking) {
+		String condition = getData().getString("PrecisionMode.Condition", "").trim();
+		if (!(sneaking ? condition.equalsIgnoreCase("SNEAKING") : condition.equalsIgnoreCase("NOT_SNEAKING"))) {
+			return Set.of();
+		}
+
+		Set<Effect> suppressed = EnumSet.noneOf(Effect.class);
+		for (String name : getData().getStringList("PrecisionMode.Effects")) {
+			for (Effect effect : List.of(Effect.TreeHarvest, Effect.AutoPlant, Effect.Fortune, Effect.Farmer,
+					Effect.IncreaseMiningArea)) {
+				if (effect.name().equalsIgnoreCase(name.trim())) {
+					suppressed.add(effect);
+					break;
+				}
+			}
+		}
+		return suppressed;
 	}
 
 	public String getActivationEffectPath() {
