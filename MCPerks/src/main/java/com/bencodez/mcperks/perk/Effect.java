@@ -98,6 +98,7 @@ public enum Effect {
 	TreeHarvest,
 
 	AutoPlant,
+	RightClickHarvest,
 
 	InstantSmelt,
 

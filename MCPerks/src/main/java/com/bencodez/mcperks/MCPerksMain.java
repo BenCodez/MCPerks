@@ -34,6 +34,8 @@ import com.bencodez.mcperks.configs.Config;
 import com.bencodez.mcperks.configs.Lang;
 import com.bencodez.mcperks.data.ServerData;
 import com.bencodez.mcperks.listeners.EffectListeners;
+import com.bencodez.mcperks.listeners.RightClickHarvest;
+import com.bencodez.mcperks.scheduling.OwnerTasks;
 import com.bencodez.mcperks.listeners.compatability.McMMOEvents;
 import com.bencodez.mcperks.listeners.compatability.RoseStackerListener;
 import com.bencodez.mcperks.perk.EffectHandler;
@@ -116,10 +118,15 @@ public class MCPerksMain extends AdvancedCorePlugin {
 		return this;
 	}
 
+	private RightClickHarvest rightClickHarvest;
+
 	public void loadListeners() {
 		PluginManager pm = getServer().getPluginManager();
 
-		pm.registerEvents(new EffectListeners(this), this);
+		OwnerTasks.initialize(this);
+		rightClickHarvest = new RightClickHarvest(this);
+		pm.registerEvents(rightClickHarvest, this);
+		pm.registerEvents(new EffectListeners(this, rightClickHarvest), this);
 		if (Bukkit.getPluginManager().getPlugin("mcMMO") != null) {
 			plugin.debug("Loading mcMMO support");
 			pm.registerEvents(new McMMOEvents(this), this);
@@ -139,6 +146,10 @@ public class MCPerksMain extends AdvancedCorePlugin {
 	 */
 	@Override
 	public void onUnLoad() {
+		OwnerTasks.shutdown(this);
+		if (rightClickHarvest != null) {
+			rightClickHarvest.invalidate();
+		}
 		for (Perk perk : getPerkHandler().getActivePerks()) {
 			getMcperksServerData().saveOfflinePerk(perk);
 			perk.deactivatePerk(perk.getActivater());
@@ -478,6 +489,9 @@ public class MCPerksMain extends AdvancedCorePlugin {
 
 	@Override
 	public void reload() {
+		if (rightClickHarvest != null) {
+			rightClickHarvest.invalidate();
+		}
 		configFile.reloadData();
 		perkSystemType = configFile.getPerkSystemType();
 		Lang.getInstance().reloadData();
