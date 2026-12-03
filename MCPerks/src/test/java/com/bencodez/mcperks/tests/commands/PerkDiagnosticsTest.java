@@ -5,10 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -20,6 +22,7 @@ import org.bukkit.Material;
 import org.bukkit.Server;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -100,12 +103,12 @@ class PerkDiagnosticsTest {
 	void reportsCurrentDefinitionAndRetainedGrantWithoutPredictingAnEvent() {
 		Perk definition = perk("Miner");
 		when(handler.getLoadedPerks()).thenReturn(Map.of("Miner", definition));
-		when(definition.hasEffect(Effect.IncreaseMiningArea)).thenReturn(true);
+		definition.getEffects().add(Effect.IncreaseMiningArea);
 		when(definition.getWhitelistedTools()).thenReturn(new ArrayList<>(List.of(Material.WOODEN_PICKAXE)));
 		Perk retained = grant(Long.MAX_VALUE);
 		when(retained.getDisabledWorlds()).thenReturn(new ArrayList<>(List.of("restricted")));
 		when(retained.isNotInDisabledWorld("regular")).thenReturn(true);
-		when(retained.hasEffect(Effect.IncreaseMiningArea)).thenReturn(true);
+		retained.getEffects().add(Effect.IncreaseMiningArea);
 		when(retained.getRequiredEnchants()).thenReturn(new HashMap<>(Map.of("FORTUNE", 2)));
 		when(retained.getWhitelistedTools()).thenReturn(new ArrayList<>(List.of(Material.IRON_PICKAXE)));
 		when(retained.getWhitelistedBlocks()).thenReturn(new ArrayList<>(List.of(Material.STONE)));
@@ -130,6 +133,7 @@ class PerkDiagnosticsTest {
 		assertTrue(has("current world disabled"));
 		assertTrue(has("check (any grant): false"));
 		verify(handler).effectActive(Effect.Fortune, PLAYER_ID.toString(), "restricted");
+		verify(handler).effectActive(Effect.IncreaseMiningArea, PLAYER_ID.toString(), "restricted");
 	}
 
 	@Test
@@ -216,11 +220,34 @@ class PerkDiagnosticsTest {
 		assertTrue(has("Fly world-change listener rejects this world"));
 	}
 
+	@Test
+	void reportsMalformedWorldListsWithoutEvaluatingBrokenRuntimePredicate() throws Exception {
+		YamlConfiguration data = new YamlConfiguration();
+		data.loadFromString("DisabledWorlds: [null, 42, restricted]");
+		Perk malformed = grant(-1);
+		Field disabledWorlds = Perk.class.getDeclaredField("disabledWorlds");
+		disabledWorlds.setAccessible(true);
+		disabledWorlds.set(malformed, new ArrayList<>(data.getList("DisabledWorlds")));
+		when(malformed.getDisabledWorlds()).thenCallRealMethod();
+		when(handler.getLoadedPerks()).thenReturn(Map.of("Miner", malformed));
+		grants.add(malformed);
+
+		run("Alex", "Miner");
+
+		assertTrue(has("[null, 42, restricted] (invalid configuration: expected world names)"));
+		assertTrue(has("listener recipient/world check unavailable due to invalid DisabledWorlds"));
+		verify(malformed, never()).isNotInDisabledWorld(anyString());
+		verify(handler, never()).effectActive(Effect.Fortune, PLAYER_ID.toString(), "regular");
+	}
+
 	private Perk perk(String name) {
 		Perk perk = mock(Perk.class);
 		when(perk.getPerk()).thenReturn(name);
 		when(perk.getPerkType()).thenReturn(PerkSystemType.PLAYER);
-		when(perk.getEffects()).thenReturn(new ArrayList<>(List.of(Effect.Fortune)));
+		ArrayList<Effect> effects = new ArrayList<>(List.of(Effect.Fortune));
+		when(perk.getEffects()).thenReturn(effects);
+		when(perk.hasEffect(org.mockito.ArgumentMatchers.any(Effect.class)))
+				.thenAnswer(call -> perk.getEffects().contains(call.getArgument(0)));
 		when(perk.isNotInDisabledWorld("regular")).thenReturn(true);
 		return perk;
 	}

@@ -116,6 +116,11 @@ public final class PerkDiagnostics implements CommandExecutor {
 		}
 		matching.forEach(grant -> effects.addAll(grant.getEffects()));
 		for (Effect effect : effects) {
+			if (grants.stream().anyMatch(grant -> grant.hasEffect(effect)
+					&& grant.getEffectedPlayers().contains(uuid) && hasInvalidWorlds(grant))) {
+				sender.sendMessage(effect + " listener recipient/world check unavailable due to invalid DisabledWorlds.");
+				continue;
+			}
 			boolean eligible = handler.effectActive(effect, uuid, world);
 			sender.sendMessage(effect + " passes listener recipient/world check (any grant): " + eligible);
 			if (eligible && effect == Effect.Fly && !plugin.getEffectHandler().getFlyWorlds(uuid).contains(world)) {
@@ -125,8 +130,10 @@ public final class PerkDiagnostics implements CommandExecutor {
 	}
 
 	private static void describe(CommandSender sender, String source, Perk perk, String world) {
-		sender.sendMessage(source + " effects: " + perk.getEffects() + " | Disabled worlds: " + perk.getDisabledWorlds()
-				+ (perk.isNotInDisabledWorld(world) ? "" : " (current world disabled)"));
+		String worldStatus = hasInvalidWorlds(perk) ? " (invalid configuration: expected world names)"
+				: perk.isNotInDisabledWorld(world) ? "" : " (current world disabled)";
+		sender.sendMessage(source + " effects: " + perk.getEffects() + " | Disabled worlds: "
+				+ perk.getDisabledWorlds() + worldStatus);
 		if (perk.hasEffect(Effect.TreeHarvest) || perk.hasEffect(Effect.AutoPlant)
 				|| perk.hasEffect(Effect.IncreaseMiningArea)) {
 			sender.sendMessage(source + " mining, tree harvest, and auto-plant restrictions | Tools: " + perk.getWhitelistedTools()
@@ -140,6 +147,11 @@ public final class PerkDiagnostics implements CommandExecutor {
 		if (perk.hasEffect(Effect.Fly)) {
 			sender.sendMessage(source + " Fly worlds: " + perk.getFlyWorlds());
 		}
+	}
+
+	private static boolean hasInvalidWorlds(Perk perk) {
+		List<?> worlds = perk.getDisabledWorlds();
+		return worlds.stream().anyMatch(world -> !(world instanceof String));
 	}
 
 	private static String expiry(Perk grant, long now) {

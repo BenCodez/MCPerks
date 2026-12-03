@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -745,7 +746,7 @@ public class Perk {
 	}
 
 	public List<String> getDisabledWorlds() {
-		return List.copyOf(disabledWorlds);
+		return Collections.unmodifiableList(disabledWorlds);
 	}
 
 	public boolean isNotInDisabledWorld(String world) {
