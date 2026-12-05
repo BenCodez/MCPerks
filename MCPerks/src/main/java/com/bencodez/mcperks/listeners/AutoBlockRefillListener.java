@@ -31,6 +31,9 @@ public final class AutoBlockRefillListener implements Listener {
     public void place(BlockPlaceEvent event) {
         Player player = event.getPlayer();
         if (event.isCancelled() || !event.canBuild() || player.getGameMode() != GameMode.SURVIVAL) return;
+        for (var marker : player.getMetadata("MCPerks.ReplantValidation")) {
+            if (marker.getOwningPlugin() == plugin && marker.value() == event) return;
+        }
         ItemStack placed = event.getItemInHand().clone();
         Material block = event.getBlockPlaced().getType();
         Perk perk = eligible(player, placed, block, null);
