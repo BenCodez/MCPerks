@@ -52,6 +52,8 @@ public final class RightClickHarvest implements Listener {
 
     private static final class Harvest {
         private final Player player;
+        private final ItemStack tool;
+        private final Material crop;
         private final List<Bonus> bonuses = new ArrayList<>();
         private BlockBreakEvent breakEvent;
         private BlockDropItemEvent dropEvent;
@@ -59,8 +61,10 @@ public final class RightClickHarvest implements Listener {
         private boolean ambiguousEvents;
         private BlockPlaceEvent placeEvent;
 
-        private Harvest(Player player) {
+        private Harvest(Player player, ItemStack tool, Material crop) {
             this.player = player;
+            this.tool = tool;
+            this.crop = crop;
         }
     }
 
@@ -112,15 +116,14 @@ public final class RightClickHarvest implements Listener {
         int heldSlot = inventory.getHeldItemSlot();
         ItemStack tool = inventory.getItemInMainHand().clone();
         Perk perk = plugin.getPerkHandler().getActivePerks().stream()
-                .filter(candidate -> eligible(candidate, player, block, Effect.RightClickHarvest))
-                .filter(candidate -> AutoPlant.allows(candidate, tool, crop.getMaterial()))
+                .filter(candidate -> harvestAllowed(candidate, player, block, tool, crop.getMaterial()))
                 .findFirst().orElse(null);
         if (perk == null) return;
 
         int seedSlot = seedSlot(inventory, seed);
         if (seedSlot < 0) return;
         ItemStack seedBefore = inventory.getItem(seedSlot).clone();
-        Harvest harvest = new Harvest(player);
+        Harvest harvest = new Harvest(player, tool, crop.getMaterial());
         pending.put(uuid, harvest);
         Runnable retire = () -> pending.remove(uuid, harvest);
         OwnerTasks.later(plugin, player, () -> {
@@ -281,12 +284,28 @@ public final class RightClickHarvest implements Listener {
         UUID uuid = player.getUniqueId();
         return pending.get(uuid) == harvest && plugin.isEnabled() && player.isOnline()
                 && player.getGameMode() == GameMode.SURVIVAL && nearby(player, block)
-                && active(perk, player, block, Effect.RightClickHarvest);
+                && hasGrant(perk)
+                && harvestAllowed(perk, player, block, harvest.tool, harvest.crop);
+    }
+
+    private boolean harvestAllowed(Perk grant, Player player, Block block, ItemStack tool, Material crop) {
+        if (!grant.isActiveAt(System.currentTimeMillis())
+                || !grant.getEffectedPlayers().contains(player.getUniqueId().toString())) return false;
+
+        // Active grants retain their deadlines across a reload. Restrictions come from
+        // the current definition, evaluated against the originally admitted tool and crop.
+        Perk definition = plugin.getPerkHandler().getPerk(grant.getPerk());
+        return definition != null && definition.isEnabled() && definition.hasEffect(Effect.RightClickHarvest)
+                && definition.isNotInDisabledWorld(block.getWorld().getName())
+                && AutoPlant.allows(definition, tool, crop);
     }
 
     private boolean active(Perk perk, Player player, Block block, Effect effect) {
-        return plugin.getPerkHandler().getActivePerks().stream().anyMatch(active -> active == perk)
-                && eligible(perk, player, block, effect);
+        return hasGrant(perk) && eligible(perk, player, block, effect);
+    }
+
+    private boolean hasGrant(Perk perk) {
+        return plugin.getPerkHandler().getActivePerks().stream().anyMatch(active -> active == perk);
     }
 
     private static boolean eligible(Perk perk, Player player, Block block, Effect effect) {

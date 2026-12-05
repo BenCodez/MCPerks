@@ -62,6 +62,7 @@ class RightClickHarvestTest {
     private final Ageable sprout = mock(Ageable.class);
     private final PlayerInventory inventory = mock(PlayerInventory.class);
     private final Perk perk = mock(Perk.class);
+    private final AtomicReference<Perk> definition = new AtomicReference<>(perk);
     private final UUID uuid = UUID.randomUUID();
     private final ItemStack tool = stack(Material.IRON_HOE, 1);
     private final AtomicReference<ItemStack> seed = new AtomicReference<>();
@@ -106,6 +107,8 @@ class RightClickHarvestTest {
             return true;
         });
         when(perk.isActiveAt(anyLong())).thenReturn(true);
+        when(perk.isEnabled()).thenReturn(true);
+        when(perk.getPerk()).thenReturn("harvest");
         when(perk.hasEffect(Effect.RightClickHarvest)).thenReturn(true);
         when(perk.getEffectedPlayers()).thenReturn(new ArrayList<>(List.of(uuid.toString())));
         when(perk.isNotInDisabledWorld("farm")).thenReturn(true);
@@ -113,6 +116,7 @@ class RightClickHarvestTest {
         active.add(perk);
         when(plugin.getPerkHandler()).thenReturn(perks);
         when(perks.getActivePerks()).thenReturn(active);
+        when(perks.getPerk("harvest")).thenAnswer(call -> definition.get());
         crop(Material.WHEAT, Material.WHEAT_SEEDS, 7);
     }
 
@@ -484,6 +488,92 @@ class RightClickHarvestTest {
         boolean rejected = "cancel".equals(outcome) || "exception".equals(outcome);
         verify(empty, times(rejected ? 1 : 0)).update(true, false);
         assertEquals(rejected, seed.get() != null);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"absent", "disabled", "effect", "world", "tool", "block", "enchant"})
+    void freshClickAfterReloadUsesCurrentDefinition(String restriction) {
+        listener.invalidate();
+        Perk updated = harvestDefinition();
+        switch (restriction) {
+            case "absent" -> definition.set(null);
+            case "disabled" -> when(updated.isEnabled()).thenReturn(false);
+            case "effect" -> when(updated.hasEffect(Effect.RightClickHarvest)).thenReturn(false);
+            case "world" -> when(updated.isNotInDisabledWorld("farm")).thenReturn(false);
+            case "tool" -> when(updated.getWhitelistedTools())
+                    .thenReturn(new ArrayList<>(List.of(Material.DIAMOND_HOE)));
+            case "block" -> when(updated.getBlacklistedBlocks())
+                    .thenReturn(new ArrayList<>(List.of(Material.WHEAT)));
+            case "enchant" -> when(updated.getRequiredEnchants())
+                    .thenReturn(new HashMap<>(java.util.Map.of("invalid key", 1)));
+            default -> fail(restriction);
+        }
+
+        listener.onInteract(click());
+
+        assertTrue(scheduler.timers.isEmpty());
+        verify(player, never()).breakBlock(block);
+        assertNotNull(seed.get());
+    }
+
+    @Test void reloadAllowsRelaxedRestrictionsWithoutReplacingOrExtendingGrant() {
+        when(perk.isNotInDisabledWorld("farm")).thenReturn(false);
+        when(perk.getWhitelistedTools()).thenReturn(new ArrayList<>(List.of(Material.DIAMOND_HOE)));
+        when(perk.getBlacklistedBlocks()).thenReturn(new ArrayList<>(List.of(Material.WHEAT)));
+        listener.invalidate();
+        Perk updated = harvestDefinition();
+
+        listener.onInteract(click());
+        runPending();
+
+        assertSame(perk, active.getFirst());
+        verify(perk, atLeastOnce()).isActiveAt(anyLong());
+        verify(perk, never()).setActive(anyBoolean());
+        verify(perk, never()).setExperation(any(), anyLong());
+        verify(updated, never()).isActiveAt(anyLong());
+        verify(player).breakBlock(block);
+        assertNull(seed.get());
+
+        when(perk.isActiveAt(anyLong())).thenReturn(false);
+        when(block.getBlockData()).thenReturn(crop);
+        crop(Material.WHEAT, Material.WHEAT_SEEDS, 7);
+        listener.onInteract(click());
+        assertTrue(scheduler.timers.isEmpty());
+        assertNotNull(seed.get());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"queued", "canBuild", "place"})
+    void tightenedDefinitionStopsDeferredOrInFlightReplant(String whenChanged) {
+        listener.onInteract(click());
+        if ("queued".equals(whenChanged)) {
+            Perk updated = harvestDefinition();
+            when(updated.isEnabled()).thenReturn(false);
+        } else {
+            doAnswer(call -> {
+                Event event = call.getArgument(0);
+                if (("canBuild".equals(whenChanged) && event instanceof BlockCanBuildEvent)
+                        || ("place".equals(whenChanged) && event instanceof BlockPlaceEvent)) {
+                    definition.set(null);
+                }
+                return null;
+            }).when(scheduler.lifecycle.manager).callEvent(any());
+        }
+
+        runPending();
+
+        verify(player, times("queued".equals(whenChanged) ? 0 : 1)).breakBlock(block);
+        verify(empty, times("place".equals(whenChanged) ? 1 : 0)).update(true, false);
+        assertNotNull(seed.get());
+    }
+
+    private Perk harvestDefinition() {
+        Perk current = mock(Perk.class);
+        when(current.isEnabled()).thenReturn(true);
+        when(current.hasEffect(Effect.RightClickHarvest)).thenReturn(true);
+        when(current.isNotInDisabledWorld("farm")).thenReturn(true);
+        definition.set(current);
+        return current;
     }
 
     private void crop(Material cropType, Material seedType, int maxAge) {
