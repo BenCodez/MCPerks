@@ -73,6 +73,10 @@ public class TreeHarvestEffect {
 		case SPRUCE_LOG:
 			return Material.SPRUCE_SAPLING;
 		default:
+			// Poplar was added in 26.3. Use names so this class also works on older servers.
+			if ("POPLAR_LOG".equals(log.name())) {
+				return Material.getMaterial("POPLAR_SAPLING");
+			}
 			return null;
 		}
 	}
