@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -32,6 +33,8 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.metadata.MetadataValue;
+import org.bukkit.plugin.Plugin;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -392,6 +395,95 @@ class RightClickHarvestTest {
             verify(block).setBlockData(sprout, false);
             assertNull(seed.get());
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"Farmer,false", "Farmer,true", "Fortune,false", "Fortune,true"})
+    void nativeBonusPolicyDefaultsToAllowAndOnlySuppressesSelectedEffect(Effect effect, boolean selected)
+            throws ReflectiveOperationException {
+        var handleBreak = selected
+                ? RightClickHarvest.class.getDeclaredMethod("handleBreak", BlockBreakEvent.class, Set.class)
+                : RightClickHarvest.class.getDeclaredMethod("handleBreak", BlockBreakEvent.class);
+        handleBreak.setAccessible(true);
+        when(perk.hasEffect(effect)).thenReturn(true);
+        when(perk.getIncreasePercent(effect)).thenReturn(100.0);
+        when(perk.getBlocks()).thenReturn(new ArrayList<>(List.of(Material.WHEAT)));
+        when(block.getType()).thenReturn(Material.WHEAT);
+        Item nativeDrop = mock(Item.class);
+        ItemStack stack = stack(Material.WHEAT, 1);
+        when(nativeDrop.getItemStack()).thenReturn(stack);
+        when(nativeDrop.isValid()).thenReturn(true);
+        when(player.breakBlock(block)).thenAnswer(call -> {
+            BlockBreakEvent event = new BlockBreakEvent(block, player);
+            listener.guardBreak(event);
+            assertEquals(true, selected ? handleBreak.invoke(listener, event, Set.of(effect))
+                    : handleBreak.invoke(listener, event));
+            listener.onDrops(new BlockDropItemEvent(block, empty, player, List.of(nativeDrop)));
+            when(block.isEmpty()).thenReturn(true);
+            return true;
+        });
+
+        listener.onInteract(click());
+        runPending();
+
+        verify(world, times(selected ? 0 : 1)).dropItemNaturally(any(Location.class), same(stack));
+        verify(player).breakBlock(block);
+        verify(block).setBlockData(sprout, false);
+        assertNull(seed.get());
+    }
+
+    private static final String REPLANT_VALIDATION = "MCPerks.ReplantValidation";
+
+    @ParameterizedTest
+    @ValueSource(strings = {"allow", "cancel", "exception", "nested"})
+    void placementNotificationScopesOnlyItsOwnMarker(String outcome) throws ReflectiveOperationException {
+        Plugin foreignPlugin = mock(Plugin.class);
+        MetadataValue foreign = mock(MetadataValue.class);
+        MetadataValue previous = mock(MetadataValue.class);
+        Event unrelated = mock(BlockPlaceEvent.class);
+        when(foreign.getOwningPlugin()).thenReturn(foreignPlugin);
+        when(previous.getOwningPlugin()).thenReturn(plugin);
+        when(previous.value()).thenReturn(unrelated);
+        var own = new AtomicReference<MetadataValue>(previous);
+        when(player.getMetadata(REPLANT_VALIDATION)).thenAnswer(call ->
+                own.get() == null ? List.of(foreign) : List.of(foreign, own.get()));
+        doAnswer(call -> {
+            own.set(call.getArgument(1));
+            return null;
+        }).when(player).setMetadata(eq(REPLANT_VALIDATION), any(MetadataValue.class));
+        doAnswer(call -> {
+            own.set(null);
+            return null;
+        }).when(player).removeMetadata(REPLANT_VALIDATION, plugin);
+        BlockPlaceEvent nested = new BlockPlaceEvent(block, empty, block, seed.get(), player, true, EquipmentSlot.HAND);
+        doAnswer(call -> {
+            if (call.getArgument(0) instanceof BlockPlaceEvent event) {
+                assertSame(plugin, own.get().getOwningPlugin());
+                assertSame(event, own.get().value());
+                assertTrue(player.getMetadata(REPLANT_VALIDATION).contains(foreign));
+                if (event != nested && "nested".equals(outcome)) {
+                    var notify = RightClickHarvest.class.getDeclaredMethod("notifyReplant", BlockPlaceEvent.class);
+                    notify.setAccessible(true);
+                    notify.invoke(listener, nested);
+                    assertSame(event, own.get().value());
+                } else if ("exception".equals(outcome)) {
+                    throw new IllegalStateException("placement callback failed");
+                } else if ("cancel".equals(outcome)) {
+                    event.setCancelled(true);
+                }
+            }
+            return null;
+        }).when(scheduler.lifecycle.manager).callEvent(any());
+
+        listener.onInteract(click());
+        if ("exception".equals(outcome)) assertThrows(IllegalStateException.class, this::runPending);
+        else runPending();
+
+        assertSame(previous, own.get());
+        assertTrue(player.getMetadata(REPLANT_VALIDATION).contains(foreign));
+        boolean rejected = "cancel".equals(outcome) || "exception".equals(outcome);
+        verify(empty, times(rejected ? 1 : 0)).update(true, false);
+        assertEquals(rejected, seed.get() != null);
     }
 
     private void crop(Material cropType, Material seedType, int maxAge) {

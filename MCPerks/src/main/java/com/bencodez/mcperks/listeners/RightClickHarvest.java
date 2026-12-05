@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.Objects;
 import java.util.function.IntUnaryOperator;
 import java.util.UUID;
@@ -74,6 +75,21 @@ public final class RightClickHarvest implements Listener {
             return true;
         } catch (NoSuchMethodException unsupported) {
             return false;
+        }
+    }
+
+    /** Only this exact synthetic notification is excluded from placement-hand effects. */
+    private void notifyReplant(BlockPlaceEvent event) {
+        Player player = event.getPlayer();
+        String key = "MCPerks.ReplantValidation";
+        var previous = player.getMetadata(key).stream()
+                .filter(value -> value.getOwningPlugin() == plugin).findFirst().orElse(null);
+        player.setMetadata(key, new org.bukkit.metadata.FixedMetadataValue(plugin, event));
+        try {
+            plugin.getServer().getPluginManager().callEvent(event);
+        } finally {
+            player.removeMetadata(key, plugin);
+            if (previous != null) player.setMetadata(key, previous);
         }
     }
 
@@ -164,7 +180,7 @@ public final class RightClickHarvest implements Listener {
             BlockPlaceEvent place = new BlockPlaceEvent(block, replaced, block.getRelative(BlockFace.DOWN),
                     placedSeed.clone(), player, true, EquipmentSlot.HAND);
             harvest.placeEvent = place;
-            plugin.getServer().getPluginManager().callEvent(place);
+            notifyReplant(place);
             planted = !place.isCancelled() && place.canBuild() && current(harvest, perk, block)
                     && replant.equals(block.getBlockData()) && block.canPlace(replant);
         } finally {
@@ -199,16 +215,21 @@ public final class RightClickHarvest implements Listener {
     // Crop-specific bonuses wait for confirmed native drops. AutoPlant and the
     // area miner would mutate the target before native harvest finishes.
     boolean handleBreak(BlockBreakEvent event) {
+        return handleBreak(event, Set.of());
+    }
+
+    boolean handleBreak(BlockBreakEvent event, Set<Effect> suppressed) {
         Block block = event.getBlock();
         Harvest harvest = breaking.get(block);
         if (harvest == null) return false;
         if (harvest.breakEvent != event) return true;
         for (Perk perk : plugin.getPerkHandler().getActivePerks()) {
-            if (eligible(perk, harvest.player, block, Effect.Farmer)) {
+            if (!suppressed.contains(Effect.Farmer) && eligible(perk, harvest.player, block, Effect.Farmer)) {
                 FarmerEffect farmer = new FarmerEffect(perk);
                 if (farmer.isFarmable(block)) harvest.bonuses.add(new Bonus(perk, Effect.Farmer, farmer::increaseDrops));
             }
-            if (!block.hasMetadata("Placed") && eligible(perk, harvest.player, block, Effect.Fortune)) {
+            if (!suppressed.contains(Effect.Fortune) && !block.hasMetadata("Placed")
+                    && eligible(perk, harvest.player, block, Effect.Fortune)) {
                 FortuneEffect fortune = new FortuneEffect(perk);
                 if (fortune.isWhiteListed(block)) harvest.bonuses.add(new Bonus(perk, Effect.Fortune, fortune::increaseDrops));
             }
