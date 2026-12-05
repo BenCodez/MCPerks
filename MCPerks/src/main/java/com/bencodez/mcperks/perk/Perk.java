@@ -694,6 +694,11 @@ public class Perk {
 		return getEffects().contains(effect);
 	}
 
+	/** Checks the activation already held in memory without rereading user storage. */
+	public boolean isActiveAt(long timeMillis) {
+		return isActive() && (isLastForever() || experation > timeMillis);
+	}
+
 	public boolean isActive() {
 		return active;
 	}
