@@ -1,0 +1,11 @@
+# Disabled example. Enable it before granting the perk.
+# On existing installs, copy this file to plugins/MCPerks/Perks/ and reload.
+Enabled: false
+TimeLasts: 60
+CoolDown: 86400
+Name: 'Auto Block Refill'
+Description: 'Refill your placement hand for %TimeLasts% seconds.'
+Effects:
+- 'AutoBlockRefill'
+Item:
+  Material: 'STONE'
