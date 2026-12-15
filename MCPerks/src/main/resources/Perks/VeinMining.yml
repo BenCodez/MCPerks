@@ -1,0 +1,23 @@
+# Disabled example. Enable it before granting the perk.
+# On existing installs, copy this file to plugins/MCPerks/Perks/ and reload.
+Enabled: false
+TimeLasts: 60
+CoolDown: 86400
+Name: 'Vein Mining'
+Description: 'Mine connected diamond ore for %TimeLasts% seconds.'
+Effects:
+- 'VeinMining'
+Item:
+  Material: 'DIAMOND_PICKAXE'
+VeinMining:
+  # Includes the block the player originally breaks.
+  MaxBlocks: 8
+  # Distance in block steps from the original block.
+  MaxDistance: 4
+  Materials:
+  - DIAMOND_ORE
+  - DEEPSLATE_DIAMOND_ORE
+  Tools:
+  - IRON_PICKAXE
+  - DIAMOND_PICKAXE
+  - NETHERITE_PICKAXE
