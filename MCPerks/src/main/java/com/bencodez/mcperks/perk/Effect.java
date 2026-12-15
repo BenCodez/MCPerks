@@ -113,7 +113,9 @@ public enum Effect {
 
 	AllRepair,
 
-	RandomAllRepair;
+	RandomAllRepair,
+
+	AutoBlockRefill;
 
 	public static Effect fromString(String str) {
 		for (Effect eff : values()) {

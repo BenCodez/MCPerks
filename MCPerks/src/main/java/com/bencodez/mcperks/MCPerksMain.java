@@ -116,10 +116,15 @@ public class MCPerksMain extends AdvancedCorePlugin {
 		return this;
 	}
 
+	private com.bencodez.mcperks.listeners.AutoBlockRefillListener autoBlockRefill;
+
 	public void loadListeners() {
+		com.bencodez.mcperks.scheduling.OwnerTasks.initialize(this);
 		PluginManager pm = getServer().getPluginManager();
 
 		pm.registerEvents(new EffectListeners(this), this);
+		autoBlockRefill = new com.bencodez.mcperks.listeners.AutoBlockRefillListener(this);
+		pm.registerEvents(autoBlockRefill, this);
 		if (Bukkit.getPluginManager().getPlugin("mcMMO") != null) {
 			plugin.debug("Loading mcMMO support");
 			pm.registerEvents(new McMMOEvents(this), this);
@@ -139,6 +144,7 @@ public class MCPerksMain extends AdvancedCorePlugin {
 	 */
 	@Override
 	public void onUnLoad() {
+		com.bencodez.mcperks.scheduling.OwnerTasks.shutdown(this);
 		for (Perk perk : getPerkHandler().getActivePerks()) {
 			getMcperksServerData().saveOfflinePerk(perk);
 			perk.deactivatePerk(perk.getActivater());
@@ -478,6 +484,7 @@ public class MCPerksMain extends AdvancedCorePlugin {
 
 	@Override
 	public void reload() {
+		if (autoBlockRefill != null) autoBlockRefill.reload();
 		configFile.reloadData();
 		perkSystemType = configFile.getPerkSystemType();
 		Lang.getInstance().reloadData();
