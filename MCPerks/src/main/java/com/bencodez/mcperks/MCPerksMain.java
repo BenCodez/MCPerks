@@ -28,6 +28,7 @@ import com.bencodez.advancedcore.api.rewards.RewardEditData;
 import com.bencodez.advancedcore.api.rewards.injected.RewardInjectInt;
 import com.bencodez.advancedcore.api.user.AdvancedCoreUser;
 import com.bencodez.mcperks.commands.CommandLoader;
+import com.bencodez.mcperks.commands.PerkDiagnostics;
 import com.bencodez.mcperks.commands.executers.CommandMCPerks;
 import com.bencodez.mcperks.commands.tabcompleter.MCPerksTabCompleter;
 import com.bencodez.mcperks.configs.Config;
@@ -157,6 +158,7 @@ public class MCPerksMain extends AdvancedCorePlugin {
 		commandLoader.loadCommands();
 
 		getCommand("mcperks").setExecutor(new CommandMCPerks());
+		getCommand("mcperksdiagnose").setExecutor(new PerkDiagnostics(this));
 		getCommand("mcperks").setTabCompleter(new MCPerksTabCompleter());
 
 		loadPlaceholders();
