@@ -16,6 +16,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
+import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -38,6 +39,7 @@ import org.bukkit.inventory.PlayerInventory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
 import com.bencodez.mcperks.MCPerksMain;
@@ -47,6 +49,7 @@ import com.bencodez.mcperks.perk.Perk;
 import com.bencodez.mcperks.perk.PerkHandler;
 import com.bencodez.mcperks.perk.VeinOptions;
 import com.bencodez.mcperks.scheduling.OwnerTasks;
+import com.bencodez.mcperks.tests.scheduling.BundledOwnerTaskHarness;
 
 class VeinMiningTest {
     private static final Material ORE = Material.DIAMOND_ORE;
@@ -287,6 +290,34 @@ class VeinMiningTest {
         }
     }
 
+    @Test
+    void listenerStartupAdmitsVeinThroughRealOwnerScheduler() throws Exception {
+        try (var fixture = new Fixture(false); var bukkit = mockStatic(Bukkit.class)) {
+            when(fixture.plugin.isEnabled()).thenReturn(true);
+            when(fixture.player.isValid()).thenReturn(true);
+            var harness = new BundledOwnerTaskHarness(fixture.plugin, false, false);
+            bukkit.when(Bukkit::getPluginManager).thenReturn(harness.lifecycle.manager);
+            doCallRealMethod().when(fixture.plugin).loadListeners();
+            fixture.plugin.loadListeners();
+            try {
+                var registered = ArgumentCaptor.forClass(EffectListeners.class);
+                verify(harness.lifecycle.manager).registerEvents(registered.capture(), eq(fixture.plugin));
+                fixture.listener = registered.getValue();
+                Block first = fixture.ore(1);
+                when(fixture.player.breakBlock(first)).thenReturn(true);
+
+                fixture.admit();
+                when(fixture.origin.getType()).thenReturn(Material.AIR);
+                fixture.confirm(fixture.origin);
+                assertEquals(1, harness.timers.size());
+                harness.timers.remove().run();
+                verify(fixture.player).breakBlock(first);
+            } finally {
+                OwnerTasks.shutdown(fixture.plugin);
+            }
+        }
+    }
+
     private static final class Fixture implements AutoCloseable {
         final MCPerksMain plugin = mock(MCPerksMain.class, RETURNS_DEEP_STUBS);
         final Player player = mock(Player.class);
@@ -295,12 +326,16 @@ class VeinMiningTest {
         final Perk perk = mock(Perk.class, RETURNS_DEEP_STUBS);
         final CopyOnWriteArrayList<Perk> active = new CopyOnWriteArrayList<>();
         final Deque<Runnable> tasks = new ArrayDeque<>();
-        final EffectListeners listener = new EffectListeners(plugin);
+        EffectListeners listener = new EffectListeners(plugin);
         final Block origin = ore(0);
         final BlockBreakEvent event = new BlockBreakEvent(origin, player);
-        final MockedStatic<OwnerTasks> scheduler = mockStatic(OwnerTasks.class);
+        final MockedStatic<OwnerTasks> scheduler;
 
         Fixture() {
+            this(true);
+        }
+
+        Fixture(boolean stubScheduler) {
             UUID id = UUID.randomUUID();
             when(player.getUniqueId()).thenReturn(id);
             when(player.getWorld()).thenReturn(world);
@@ -337,8 +372,11 @@ class VeinMiningTest {
             when(perk.getWhitelistedBlocks()).thenReturn(new ArrayList<>());
             when(perk.getWhitelistedTools()).thenReturn(new ArrayList<>());
             when(perk.getRequiredEnchants()).thenReturn(new HashMap<>());
-            scheduler.when(() -> OwnerTasks.later(eq(plugin), eq(player), any(), any(), eq(1L)))
-                    .thenAnswer(call -> { tasks.add(call.getArgument(2)); return null; });
+            scheduler = stubScheduler ? mockStatic(OwnerTasks.class) : null;
+            if (scheduler != null) {
+                scheduler.when(() -> OwnerTasks.later(eq(plugin), eq(player), any(), any(), eq(1L)))
+                        .thenAnswer(call -> { tasks.add(call.getArgument(2)); return null; });
+            }
         }
 
         Block ore(int x) {
@@ -385,7 +423,7 @@ class VeinMiningTest {
 
         @Override
         public void close() {
-            scheduler.close();
+            if (scheduler != null) scheduler.close();
         }
     }
 }

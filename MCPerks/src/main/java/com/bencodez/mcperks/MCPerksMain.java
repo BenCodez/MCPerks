@@ -42,6 +42,7 @@ import com.bencodez.mcperks.perk.PerkHandler;
 import com.bencodez.mcperks.perk.PerkSystemType;
 import com.bencodez.mcperks.placeholder.MCPerksExpansion;
 import com.bencodez.mcperks.rewardedit.MCPerksRewardEditActivations;
+import com.bencodez.mcperks.scheduling.OwnerTasks;
 import com.bencodez.mcperks.userapi.UserManager;
 import com.bencodez.mcperks.version.Only121VersionHandle;
 import com.bencodez.mcperks.version.Post123VersionHandle;
@@ -119,6 +120,7 @@ public class MCPerksMain extends AdvancedCorePlugin {
 	private volatile EffectListeners effectListeners;
 
 	public void loadListeners() {
+		OwnerTasks.initialize(this);
 		PluginManager pm = getServer().getPluginManager();
 
 		effectListeners = new EffectListeners(this);
@@ -144,6 +146,7 @@ public class MCPerksMain extends AdvancedCorePlugin {
 	public void onUnLoad() {
 		EffectListeners listeners = effectListeners;
 		if (listeners != null) listeners.beginVeinReload();
+		OwnerTasks.shutdown(this);
 		for (Perk perk : getPerkHandler().getActivePerks()) {
 			getMcperksServerData().saveOfflinePerk(perk);
 			perk.deactivatePerk(perk.getActivater());

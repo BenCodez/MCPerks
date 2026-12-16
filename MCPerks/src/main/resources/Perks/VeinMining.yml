@@ -1,5 +1,5 @@
 # Disabled example. Enable it before granting the perk.
-# On existing installs, copy this file to plugins/MCPerks/Perks/ and reload.
+# On existing installs, copy this file to plugins/MCPerks/Perks/, then restart after enabling it to register the direct perk command.
 Enabled: false
 TimeLasts: 60
 CoolDown: 86400
