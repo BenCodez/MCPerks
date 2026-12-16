@@ -30,25 +30,7 @@ public class AutoPlant {
 			return;
 		}
 		ItemStack itemInHand = player.getInventory().getItemInMainHand();
-		if (!perk.getWhitelistedTools().isEmpty()) {
-			if (!perk.getWhitelistedTools().contains(itemInHand.getType())) {
-				return;
-			}
-		}
-		if (perk.getRequiredEnchants().size() > 0) {
-			for (Entry<String, Integer> enchants : perk.getRequiredEnchants().entrySet()) {
-				if (itemInHand.getEnchantmentLevel(
-						Enchantment.getByKey(NamespacedKey.minecraft(enchants.getKey()))) != enchants.getValue()) {
-					return;
-				}
-			}
-		}
-		if (!perk.getWhitelistedBlocks().isEmpty()) {
-			if (!perk.getWhitelistedBlocks().contains(block.getType())) {
-				return;
-			}
-		}
-		if (perk.getBlacklistedBlocks().contains(block.getType())) {
+		if (!allows(perk, itemInHand, block.getType())) {
 			return;
 		}
 
@@ -73,6 +55,38 @@ public class AutoPlant {
 		if (EnchantmentTarget.TOOL.includes(itemInHand)) {
 			PlayerManager.getInstance().damageItemInHand(player, 1);
 		}
+	}
+
+	@SuppressWarnings("deprecation")
+	public static boolean allows(Perk perk, ItemStack tool, Material crop) {
+		if (!perk.getWhitelistedTools().isEmpty()) {
+			if (!perk.getWhitelistedTools().contains(tool.getType())) {
+				return false;
+			}
+		}
+		if (perk.getRequiredEnchants().size() > 0) {
+			for (Entry<String, Integer> enchants : perk.getRequiredEnchants().entrySet()) {
+				Enchantment enchantment;
+				try {
+					enchantment = Enchantment.getByKey(NamespacedKey.minecraft(enchants.getKey()));
+				} catch (IllegalArgumentException invalidKey) {
+					return false;
+				}
+				if (enchantment == null || tool.getEnchantmentLevel(enchantment) != enchants.getValue()) {
+					return false;
+				}
+			}
+		}
+		if (!perk.getWhitelistedBlocks().isEmpty()) {
+			if (!perk.getWhitelistedBlocks().contains(crop)) {
+				return false;
+			}
+		}
+		if (perk.getBlacklistedBlocks().contains(crop)) {
+			return false;
+		}
+
+		return true;
 	}
 
 	private void plant(MCPerksMain plugin, Player player, Block block, Material seedType) {
@@ -107,6 +121,10 @@ public class AutoPlant {
 	}
 
 	public Material getSeedItemType(Material crop) {
+		return seedFor(crop);
+	}
+
+	public static Material seedFor(Material crop) {
 		switch (crop) {
 		case WHEAT:
 		case WHEAT_SEEDS:
