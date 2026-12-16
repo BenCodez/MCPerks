@@ -31,6 +31,9 @@ import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.FurnaceRecipe;
+import org.bukkit.inventory.Recipe;
+import org.bukkit.inventory.RecipeChoice;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.metadata.MetadataValue;
@@ -399,6 +402,112 @@ class RightClickHarvestTest {
             verify(block).setBlockData(sprout, false);
             assertNull(seed.get());
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"Farmer,allow", "Fortune,allow", "Farmer,breakDenied", "Fortune,dropDenied",
+            "Farmer,overflow", "Fortune,potato", "Farmer,potatoDenied",
+            "Farmer,pickupExpired", "Fortune,potatoSmeltExpired"})
+    void automaticPickupPreservesHarvestBonusAndHonorsLateProtection(Effect effect, String outcome) {
+        when(perk.hasEffect(effect)).thenReturn(true);
+        when(perk.getIncreasePercent(effect)).thenReturn(100.0);
+        boolean potato = outcome.startsWith("potato");
+        Material cropType = potato ? Material.POTATOES : Material.WHEAT;
+        Material dropType = potato ? Material.POTATO : Material.WHEAT;
+        if (potato) crop(cropType, dropType, 7);
+        when(perk.getBlocks()).thenReturn(new ArrayList<>(List.of(cropType)));
+        when(block.getType()).thenReturn(cropType);
+        when(plugin.getPerkHandler().effectActive(Effect.AutoPickupItems, uuid.toString(), "farm"))
+                .thenReturn(true);
+        Perk pickupGrant = dropEffectGrant(Effect.AutoPickupItems, uuid);
+        Perk smeltGrant = potato ? dropEffectGrant(Effect.InstantSmelt, uuid) : null;
+        if ("potatoSmeltExpired".equals(outcome)) {
+            dropEffectGrant(Effect.InstantSmelt, UUID.randomUUID());
+        }
+        ItemStack nativeStack = stack(dropType, 2);
+        ItemStack delivered = nativeStack;
+        if (potato) {
+            when(plugin.getPerkHandler().effectActive(Effect.InstantSmelt, uuid.toString(), "farm"))
+                    .thenReturn(true);
+            FurnaceRecipe recipe = mock(FurnaceRecipe.class);
+            RecipeChoice input = mock(RecipeChoice.class);
+            when(recipe.getInputChoice()).thenReturn(input);
+            when(input.test(nativeStack)).thenReturn(true);
+            when(recipe.getExperience()).thenReturn(1.0f);
+            delivered = stack(Material.BAKED_POTATO, 2);
+            when(recipe.getResult()).thenReturn(delivered);
+            when(plugin.getServer().recipeIterator()).thenAnswer(call -> List.<Recipe>of(recipe).iterator());
+        }
+        ItemStack remainder = stack(dropType, 1);
+        HashMap<Integer, ItemStack> leftovers = new HashMap<>();
+        if ("overflow".equals(outcome)) leftovers.put(0, remainder);
+        ItemStack expectedPickup = "potatoSmeltExpired".equals(outcome) ? nativeStack : delivered;
+        when(inventory.addItem(expectedPickup)).thenReturn(leftovers);
+        doAnswer(call -> {
+            if (call.getArgument(0) instanceof BlockPlaceEvent) {
+                if ("pickupExpired".equals(outcome)) when(pickupGrant.isActiveAt(anyLong())).thenReturn(false);
+                if ("potatoSmeltExpired".equals(outcome)) when(smeltGrant.isActiveAt(anyLong())).thenReturn(false);
+            }
+            return null;
+        }).when(scheduler.lifecycle.manager).callEvent(any());
+        Item nativeDrop = mock(Item.class);
+        when(nativeDrop.getItemStack()).thenReturn(nativeStack);
+        when(nativeDrop.isValid()).thenReturn(true);
+        EffectListeners effects = new EffectListeners(plugin, listener);
+        when(player.breakBlock(block)).thenAnswer(call -> {
+            BlockBreakEvent event = new BlockBreakEvent(block, player);
+            listener.guardBreak(event);
+            effects.onBlockBreak(event);
+            if ("breakDenied".equals(outcome)) {
+                event.setCancelled(true);
+                return false;
+            }
+            BlockDropItemEvent drops = new BlockDropItemEvent(block, empty, player, List.of(nativeDrop));
+            effects.onBlockDropItem(drops);
+            if (outcome.endsWith("Denied")) drops.setCancelled(true);
+            listener.onDrops(drops);
+            when(block.isEmpty()).thenReturn(true);
+            return true;
+        });
+
+        listener.onInteract(click());
+        runPending();
+
+        if (outcome.endsWith("Denied")) {
+            verify(inventory, never()).addItem(any(ItemStack.class));
+            verify(nativeDrop, never()).remove();
+            verify(player, never()).giveExp(anyInt());
+            verify(world, never()).dropItemNaturally(any(Location.class), any(ItemStack.class));
+        } else if ("pickupExpired".equals(outcome)) {
+            verify(inventory, never()).addItem(any(ItemStack.class));
+            verify(nativeDrop, never()).remove();
+            verify(world).dropItemNaturally(any(Location.class), same(nativeStack));
+        } else {
+            var delivery = inOrder(inventory);
+            delivery.verify(inventory).setItem(1, null);
+            delivery.verify(inventory).addItem(expectedPickup);
+            if ("overflow".equals(outcome)) {
+                verify(nativeDrop, never()).remove();
+                verify(nativeDrop).setItemStack(remainder);
+            } else {
+                verify(nativeDrop).remove();
+            }
+            verify(world).dropItemNaturally(any(Location.class), same(nativeStack));
+            if (potato && !"potatoSmeltExpired".equals(outcome)) verify(player).giveExp(2);
+            else verify(player, never()).giveExp(anyInt());
+            assertEquals(2, nativeStack.getAmount());
+        }
+    }
+
+    private Perk dropEffectGrant(Effect effect, UUID owner) {
+        Perk grant = mock(Perk.class);
+        when(grant.hasEffect(effect)).thenReturn(true);
+        when(grant.getEffects()).thenReturn(new ArrayList<>(List.of(effect)));
+        when(grant.isActiveAt(anyLong())).thenReturn(true);
+        when(grant.getEffectedPlayers()).thenReturn(new ArrayList<>(List.of(owner.toString())));
+        when(grant.isNotInDisabledWorld("farm")).thenReturn(true);
+        active.add(grant);
+        return grant;
     }
 
     @ParameterizedTest

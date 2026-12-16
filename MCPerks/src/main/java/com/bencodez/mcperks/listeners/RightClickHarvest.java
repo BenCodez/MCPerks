@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.function.IntUnaryOperator;
 import java.util.UUID;
 
@@ -57,6 +58,8 @@ public final class RightClickHarvest implements Listener {
         private final List<Bonus> bonuses = new ArrayList<>();
         private BlockBreakEvent breakEvent;
         private BlockDropItemEvent dropEvent;
+        private BlockDropItemEvent deferredDropEvent;
+        private Consumer<List<Item>> deferredDropHandler;
         private boolean nativeBreak;
         private boolean ambiguousEvents;
         private BlockPlaceEvent placeEvent;
@@ -146,11 +149,11 @@ public final class RightClickHarvest implements Listener {
                         harvest.nativeBreak = false;
                     }
                     if (!broken || harvest.ambiguousEvents || !current(harvest, perk, block)) return;
-                    emitBonuses(harvest, perk, block);
-                    if (current(harvest, perk, block) && block.isEmpty()
-                            && seedBefore.equals(inventory.getItem(seedSlot))) {
+                    if (block.isEmpty() && seedBefore.equals(inventory.getItem(seedSlot))) {
                         replant(harvest, perk, block, replant, inventory, seedSlot, seedBefore);
                     }
+                    // Pickup can merge into the replant seed slot, so finish it after the replant.
+                    if (current(harvest, perk, block)) finishDrops(harvest, perk, block);
                 } finally {
                     breaking.remove(block, harvest);
                 }
@@ -240,15 +243,26 @@ public final class RightClickHarvest implements Listener {
         return true;
     }
 
-    private void emitBonuses(Harvest harvest, Perk harvestPerk, Block block) {
+    // Keep the native event open so later protection callbacks can veto the drop.
+    boolean deferDropHandling(BlockDropItemEvent event, Consumer<List<Item>> handler) {
+        Harvest harvest = breaking.get(event.getBlock());
+        if (harvest == null || !harvest.nativeBreak || harvest.player != event.getPlayer()) return false;
+        if (harvest.deferredDropEvent != null && harvest.deferredDropEvent != event) harvest.ambiguousEvents = true;
+        harvest.deferredDropEvent = event;
+        harvest.deferredDropHandler = handler;
+        return true;
+    }
+
+    private void finishDrops(Harvest harvest, Perk harvestPerk, Block block) {
         BlockDropItemEvent drops = harvest.dropEvent;
         if (drops == null || drops.isCancelled() || !harvest.breakEvent.isDropItems()
-                || harvest.breakEvent.isCancelled() || harvest.bonuses.isEmpty()) return;
+                || harvest.breakEvent.isCancelled()) return;
 
-        List<ItemStack> items = drops.getItems().stream()
-                .filter(Item::isValid)
-                .map(item -> item.getItemStack().clone())
-                .toList();
+        boolean deferred = harvest.deferredDropEvent == drops;
+        if (!deferred && harvest.bonuses.isEmpty()) return;
+        List<Item> spawned = drops.getItems().stream().filter(Item::isValid).toList();
+        List<ItemStack> items = spawned.stream().map(item -> item.getItemStack().clone()).toList();
+        if (deferred) harvest.deferredDropHandler.accept(spawned);
         for (Bonus bonus : harvest.bonuses) {
             for (ItemStack item : items) {
                 if (!current(harvest, harvestPerk, block)) return;
@@ -308,7 +322,7 @@ public final class RightClickHarvest implements Listener {
         return plugin.getPerkHandler().getActivePerks().stream().anyMatch(active -> active == perk);
     }
 
-    private static boolean eligible(Perk perk, Player player, Block block, Effect effect) {
+    static boolean eligible(Perk perk, Player player, Block block, Effect effect) {
         return perk.hasEffect(effect) && perk.isActiveAt(System.currentTimeMillis())
                 && perk.getEffectedPlayers().contains(player.getUniqueId().toString())
                 && perk.isNotInDisabledWorld(block.getWorld().getName());

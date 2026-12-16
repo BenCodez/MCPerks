@@ -3,6 +3,7 @@ package com.bencodez.mcperks.listeners;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map.Entry;
 
 import org.bukkit.Bukkit;
@@ -156,8 +157,16 @@ public class EffectListeners implements Listener {
 	public void onBlockDropItem(BlockDropItemEvent event) {
 		Player player = event.getPlayer();
 
-		if (plugin.getPerkHandler().effectActive(Effect.InstantSmelt, player.getUniqueId().toString(),
-				player.getWorld().getName())) {
+		boolean smelt = plugin.getPerkHandler().effectActive(Effect.InstantSmelt, player.getUniqueId().toString(),
+				player.getWorld().getName());
+		boolean pickup = (!smelt || harvest != null) && plugin.getPerkHandler().effectActive(
+				Effect.AutoPickupItems, player.getUniqueId().toString(), player.getWorld().getName());
+		if (harvest != null && (smelt || pickup)
+				&& harvest.deferDropHandling(event, items -> processHarvestDrops(player, event.getBlock(), items, smelt, pickup))) {
+			return;
+		}
+
+		if (smelt) {
 			for (Perk active : plugin.getPerkHandler().getActivePerks()) {
 				if (active.getEffects().contains(Effect.InstantSmelt)) {
 					ArrayList<Item> toRemove = new ArrayList<Item>();
@@ -193,11 +202,53 @@ public class EffectListeners implements Listener {
 
 				}
 			}
-		} else if (plugin.getPerkHandler().effectActive(Effect.AutoPickupItems, player.getUniqueId().toString(),
-				player.getWorld().getName())) {
+		} else if (pickup) {
 			event.setCancelled(true);
 			plugin.getMcperksUserManager().getMCPerksUser(player).giveItems(ArrayUtils.convertItems(event.getItems()));
 		}
+	}
+
+	private void processHarvestDrops(Player player, Block block, List<Item> items, boolean admittedSmelt,
+			boolean admittedPickup) {
+		for (Item item : items) {
+			if (!item.isValid()) continue;
+			boolean smelt = admittedSmelt && hasCurrentDropEffect(player, block, Effect.InstantSmelt);
+			boolean pickup = admittedPickup && hasCurrentDropEffect(player, block, Effect.AutoPickupItems);
+			ItemStack stack = item.getItemStack();
+			FurnaceRecipe recipe = smelt ? findFurnaceRecipe(stack) : null;
+			if (recipe == null && (smelt || !pickup)) continue;
+
+			ItemStack result = recipe == null ? stack.clone() : recipe.getResult().clone();
+			result.setAmount(stack.getAmount());
+			if (pickup) {
+				ItemStack leftover = player.getInventory().addItem(result).get(0);
+				if (leftover == null) {
+					item.remove();
+				} else {
+					item.setItemStack(leftover);
+				}
+			} else {
+				item.setItemStack(result);
+			}
+			if (recipe != null) {
+				player.giveExp(getExperienceAmount(recipe, stack.getAmount()));
+			}
+		}
+	}
+
+	private boolean hasCurrentDropEffect(Player player, Block block, Effect effect) {
+		return plugin.getPerkHandler().getActivePerks().stream()
+				.anyMatch(perk -> RightClickHarvest.eligible(perk, player, block, effect));
+	}
+
+	private FurnaceRecipe findFurnaceRecipe(ItemStack stack) {
+		Iterator<Recipe> recipes = plugin.getServer().recipeIterator();
+		while (recipes.hasNext()) {
+			if (recipes.next() instanceof FurnaceRecipe recipe && recipe.getInputChoice().test(stack)) {
+				return recipe;
+			}
+		}
+		return null;
 	}
 
 	private int getExperienceAmount(FurnaceRecipe recipe, int stackAmount) {
