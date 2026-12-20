@@ -287,8 +287,12 @@ public class Perk {
 				}
 			} else if (data.length == 2 && MessageAPI.isDouble(data[1])) {
 				double value = Double.parseDouble(data[1]);
-				if (Double.isFinite(value)) modifiers.put(effect, value);
-			} else if (effect.usesIncreasePercentage() && increasePercent != -1) {
+				if (Double.isFinite(value)) {
+					modifiers.put(effect, value);
+					// Legacy definitions use the first explicit percentage for later bare effects.
+					if (increasePercent == -1 && effect.usesIncreasePercentage()) increasePercent = value;
+				}
+			} else if (effect.usesIncreasePercentage()) {
 				modifiers.put(effect, increasePercent);
 			}
 			if (!effects.contains(effect)) effects.add(effect);

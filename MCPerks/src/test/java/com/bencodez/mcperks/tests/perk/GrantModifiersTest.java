@@ -59,6 +59,23 @@ class GrantModifiersTest {
 	}
 
 	@Test
+	void bareEffectsInheritOnlyTheirOwnDefinitionsFirstPercentage() {
+		try (var config = mockStatic(ConfigPerks.class)) {
+			ConfigPerks data = mock(ConfigPerks.class);
+			config.when(ConfigPerks::getInstance).thenReturn(data);
+			when(data.getPerkDescription(anyString())).thenReturn("");
+			when(data.getPerkPercentIncrease(anyString())).thenReturn(-1.0);
+			when(data.getPerkEffects("legacy")).thenReturn(new ArrayList<>(List.of(
+					"Fortune:100", "DoubleExperience:200", "Farmer")));
+			when(data.getPerkEffects("other")).thenReturn(new ArrayList<>(List.of("Fortune:50", "Farmer")));
+			Perk legacy = new Perk("legacy").clone();
+			assertEquals(50, new Perk("other").getIncreasePercent(Effect.Farmer));
+			assertEquals(100, legacy.getIncreasePercent(Effect.Farmer));
+			assertEquals(200, legacy.getIncreasePercent(Effect.DoubleExperience));
+		}
+	}
+
+	@Test
 	void overlappingNodesHaveIndependentLifetimes() throws Exception {
 		var grants = new Registry();
 		MCPerksMain plugin = mock(MCPerksMain.class);
