@@ -484,11 +484,20 @@ public class ConfigPerks {
 		if (type.isEmpty()) {
 			return plugin.getPerkSystemType();
 		}
-		PerkSystemType perkType = PerkSystemType.getType(type);
-		if (perkType.equals(PerkSystemType.PERMISSION)) {
-			perkType.setPermissionRequired(getData(perk).getString("PerkTypePermission", ""));
+		if ("TOWNY".equalsIgnoreCase(type) && Bukkit.getPluginManager().getPlugin("Towny") == null) {
+			plugin.getLogger().severe("*** MCPerks WARNING *** " + perk
+					+ " requires Towny, which is missing. Falling back to ALL players on the server.");
+			return PerkSystemType.ALL;
 		}
-		return perkType;
+		return PerkSystemType.getType(type);
+	}
+
+	public String getAudiencePermission(String perk) {
+		FileConfiguration data = getData(perk);
+		if ("PERMISSION".equalsIgnoreCase(data.getString("PerkType", ""))) {
+			return data.getString("PerkTypePermission", "").trim();
+		}
+		return plugin.getConfigFile().getData().getString("PerkSystemTypePermission", "").trim();
 	}
 
 	/**
