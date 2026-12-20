@@ -1,4 +1,4 @@
-package live;
+package com.bencodez.mcperks.tests.live;
 
 import com.bencodez.mcperks.MCPerksMain;
 import com.bencodez.mcperks.perk.Perk;
@@ -23,13 +23,25 @@ public final class LiveProbe extends JavaPlugin {
             later(10, this::awaitLogin);
             return;
         }
-        later(50, () -> {
-            check(!player.isOp(), "probe must be non-op");
-            switch (scenario) {
-                case "smoke" -> smoke();
-                default -> throw new AssertionError("unknown scenario " + scenario);
-            }
-        });
+        later(10, () -> awaitData(60));
+    }
+
+    private void awaitData(int retries) {
+        // An online player can precede publication of AdvancedCore's user cache.
+        // Only poll the read, never replay a partially completed activation.
+        try {
+            plugin.getMcperksUserManager().getMCPerksUser(player).isIgnorePerkEffects();
+        } catch (IllegalStateException pending) {
+            if (retries == 0 || pending.getMessage() == null
+                    || !pending.getMessage().startsWith("Shared user data is still loading")) throw pending;
+            later(10, () -> awaitData(retries - 1));
+            return;
+        }
+        check(!player.isOp(), "probe must be non-op");
+        switch (scenario) {
+            case "smoke" -> smoke();
+            default -> throw new AssertionError("unknown scenario " + scenario);
+        }
     }
 
     void later(long ticks, Runnable test) {
