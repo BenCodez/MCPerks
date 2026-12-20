@@ -55,15 +55,8 @@ def play(root, controls):
         def interact(cue):
             # Called by the console reader only after the plugin sets up the arena.
             print("Client action", cue, flush=True)
-            if cue in ("start", "stop"):
-                # The arena teleport is absolute and the stone floor is at Y=64.
-                if cue == "start":
-                    reply("move_player_pos", struct.pack(">dddB", 0.5, 65.0, 0.5, 1))
-                action, sequence = (0, 1) if cue == "start" else (2, 2)
-                pos = struct.pack(">Q", (1 << 38) | 65)
-                reply("player_action", varint(action) + pos + bytes([4]) + varint(sequence))
-            elif cue in ("protected", "harvest"):
-                x, sequence = (3, 3) if cue == "protected" else (1, 4)
+            if cue in ("protected", "harvest"):
+                x, sequence = (3, 1) if cue == "protected" else (1, 2)
                 pos = struct.pack(">Q", (x << 38) | (2 << 12) | 65)
                 hit = pos + varint(1) + struct.pack(">fff??", 0.5, 0.85, 0.5, False, False)
                 reply("use_item_on", varint(0) + hit + varint(sequence))

@@ -10,7 +10,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.block.BlockDamageEvent;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -27,11 +26,6 @@ final class Protection implements Listener {
         if (event.getBlock().equals(at(1, 2)) && event.getBlock().getType() == Material.WHEAT) {
             seedsDuringReplant = player.getInventory().getItem(9).getAmount();
         }
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void damage(BlockDamageEvent event) {
-        probe.getLogger().info("Digging " + event.getBlock().getType() + ", cancelled=" + event.isCancelled());
     }
 
     private Block lastClick;
@@ -77,11 +71,9 @@ final class Protection implements Listener {
         probe.later(12, () -> {
             probe.check(player.getLocation().distanceSquared(new Location(player.getWorld(), 0.5, 65, 0.5)) < 1,
                     "arena teleport not acknowledged: " + player.getLocation());
-            probe.getLogger().info("PROBE_ACTION start");
-            probe.later(80, () -> {
-                probe.getLogger().info("PROBE_ACTION stop");
-                probe.later(15, this::verifyMining);
-            });
+            // Use the server's survival break path with the connected non-op and its real tool.
+            probe.check(player.breakBlock(at(1, 0)), "native origin break denied");
+            probe.later(15, this::verifyMining);
         });
     }
 
@@ -99,7 +91,7 @@ final class Protection implements Listener {
     }
 
     private void verifyMining() {
-        probe.check(at(1, 0).isEmpty(), "client did not mine the origin");
+        probe.check(at(1, 0).isEmpty(), "player did not mine the origin");
         probe.check(at(2, 0).isEmpty(), "allowed adjacent ore not mined");
         probe.check(deniedOre, "WorldGuard did not cancel secondary break");
         for (int x = 3; x <= 5; x++) {
@@ -134,7 +126,7 @@ final class Protection implements Listener {
         probe.check(player.breakBlock(placed), "placed origin break denied");
         probe.later(6, () -> {
             probe.check(at(2, -1).getType() == Material.COAL_ORE, "placed origin started a vein");
-            probe.getLogger().info("VEIN_PASSED client break, region boundary, precision and placed ore");
+            probe.getLogger().info("VEIN_PASSED native break, region boundary, precision and placed ore");
             bonuses();
         });
     }

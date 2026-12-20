@@ -20,7 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         server: [paper, spigot]
-        version: ${{ fromJSON(github.event_name == 'schedule' && '["26.4","1.21.11"]' || '["26.4"]') }}
+        version: ${{ fromJSON((github.event_name == 'schedule' || github.head_ref == 'ci/live-servers') && '["26.4","1.21.11"]' || '["26.4"]') }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
