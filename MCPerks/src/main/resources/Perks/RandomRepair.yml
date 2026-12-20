@@ -1,5 +1,5 @@
 # Restore one durability point to one randomly selected damaged tool or armor piece.
-# The interval is in milliseconds. A value of 1000 means one attempt per second.
+# Use 1s for one attempt per second. Plain numbers still mean milliseconds.
 Enabled: true
 # Each player must wait 24h between uses. Set to 30m for a shorter cooldown.
 CoolDown: 24h
@@ -7,9 +7,9 @@ CoolDown: 24h
 TimeLasts: 1m
 Name: 'RandomRepair'
 Description: 'Randomly repair tools in inventory'
-# Use RandomAllRepair:2000 for one random repair attempt every two seconds.
+# Use RandomAllRepair:2s for one random repair attempt every two seconds.
 Effects:
-- 'RandomAllRepair:1000'
+- 'RandomAllRepair:1s'
 Item:
   Material: 'ENCHANTED_BOOK'
   Enchantments:

@@ -36,4 +36,17 @@ class ConfigValidationTest {
 		assertTrue(report.contains("mcMMO"));
 		assertTrue(report.contains("invalid ToolRepair interval"));
 	}
+
+	@Test
+	void acceptsRuntimeTimerSyntax() throws Exception {
+		var inspect = ConfigValidation.class.getDeclaredMethod("inspect", java.util.Map.class,
+				java.util.List.class, java.util.function.Predicate.class);
+		inspect.setAccessible(true);
+		var issues = new java.util.ArrayList<String>();
+		var files = java.util.Map.of("Perks/Reward.yml", "Enabled: true\nActivationEffect: {}",
+				"Config.yml", "CountDownTimes: ['10s', '3', 1]",
+				"Perks/Tools.yml", "Enabled: true\nEffects: ['ToolRepair:5s', 'RandomAllRepair:5000ms']");
+		inspect.invoke(null, files, issues, (java.util.function.Predicate<String>) name -> true);
+		assertTrue(issues.isEmpty(), issues.toString());
+	}
 }

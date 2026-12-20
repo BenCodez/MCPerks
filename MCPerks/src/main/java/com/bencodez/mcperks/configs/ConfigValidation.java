@@ -111,6 +111,11 @@ public final class ConfigValidation {
 			}
 			if (name.equals("Config.yml")) {
 				scope(yaml, "PerkSystemType", enabled, problems);
+				try {
+					PerkDuration.hideTicks(yaml.get("BossBar.HideInDelay"));
+				} catch (IllegalArgumentException | ArithmeticException invalid) {
+					problems.add("BossBar.HideInDelay: invalid delay");
+				}
 				for (String effect : yaml.getStringList("PrecisionMode.Effects")) {
 					if (!List.of("TreeHarvest", "AutoPlant", "Fortune", "Farmer", "IncreaseMiningArea", "VeinMining")
 							.stream().anyMatch(effect.trim()::equalsIgnoreCase)) problems.add("PrecisionMode.Effects: unsupported " + effect);
@@ -166,7 +171,7 @@ public final class ConfigValidation {
 		if (yaml.isString("Item.Material") && Material.getMaterial(yaml.getString("Item.Material")) == null) {
 			problems.add("Item.Material: unknown menu material");
 		}
-		if (yaml.getStringList("Effects").isEmpty()) problems.add("Effects: missing or empty");
+		if (yaml.contains("Effects") && !yaml.isList("Effects")) problems.add("Effects: expected a list");
 		for (String line : yaml.getStringList("Effects")) {
 			Effect effect = Effect.fromString(line.split(":", 2)[0]);
 			if (effect == null) problems.add("Effects: unknown effect " + line.split(":", 2)[0]);
@@ -174,13 +179,7 @@ public final class ConfigValidation {
 					Effect.ArmorRepair, Effect.RandomAllRepair, Effect.AllRepair) && line.contains(":")) {
 				String value = line.substring(line.indexOf(':') + 1).trim();
 				try {
-					if (value.matches("(?i)[0-9]+ms")) value = value.substring(0, value.length() - 2);
-					if (value.matches("[0-9]+(?:[.][0-9]+)?")) {
-						long millis = new java.math.BigDecimal(value).toBigInteger().longValueExact();
-						if (millis < 1 || millis > Long.MAX_VALUE / 2) throw new IllegalArgumentException();
-					} else if (PerkDuration.seconds(value) < 1) {
-						throw new IllegalArgumentException();
-					}
+					PerkDuration.repairMillis(value);
 				} catch (IllegalArgumentException | ArithmeticException invalid) {
 					problems.add("Effects: invalid " + effect + " interval");
 				}
