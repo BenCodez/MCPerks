@@ -163,6 +163,7 @@ public class MCPerksMain extends AdvancedCorePlugin {
 	public void onUnLoad() {
 		beforeReload.forEach(Runnable::run);
 		OwnerTasks.shutdown(this);
+		getPerkHandler().clearQueue();
 		for (Perk perk : getPerkHandler().getActivePerks()) {
 			getMcperksServerData().saveOfflinePerk(perk);
 			perk.deactivatePerk(perk.getActivater());

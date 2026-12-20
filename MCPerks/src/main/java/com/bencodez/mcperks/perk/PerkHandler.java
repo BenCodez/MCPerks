@@ -73,10 +73,13 @@ public class PerkHandler {
 
 	public Map<Integer, Perk> invPerks = new HashMap<Integer, Perk>();
 
-	public HashMap<MCPerksUser, Perk> que = new HashMap<MCPerksUser, Perk>();
+	public HashMap<MCPerksUser, Perk> que = new java.util.LinkedHashMap<>();
 
 	@Getter
 	private CopyOnWriteArrayList<Perk> activePerks = new CopyOnWriteArrayList<Perk>();
+
+	// A Commands effect can synchronously invoke the same perk before accounting finishes.
+	final java.util.Set<String> activating = new java.util.HashSet<>();
 
 	private Logger activationLog;
 
@@ -97,6 +100,10 @@ public class PerkHandler {
 	}
 
 	public void activePerk(Perk perk, MCPerksUser user, int length, Timestamp timestamp) {
+		activePerk(perk, user, length, timestamp, () -> {});
+	}
+
+	public void activePerk(Perk perk, MCPerksUser user, int length, Timestamp timestamp, Runnable granted) {
 		final Perk clone = perk.clone();
 		clone.setActivater(user);
 		clone.getEffectedPlayers().clear();
@@ -205,7 +212,19 @@ public class PerkHandler {
 			}
 		}
 
-		plugin.getEffectHandler().activate(clone, user);
+		// A command or reward may be irreversible even if a subsequent effect fails.
+		// Validate before crossing that boundary, then retain expiry for partial grants.
+		if (clone.getEffects().contains(null)) {
+			throw new IllegalArgumentException("Unknown effect for " + clone.getPerk());
+		}
+		EffectHandler effects = java.util.Objects.requireNonNull(plugin.getEffectHandler());
+		granted.run();
+		RuntimeException partialFailure = null;
+		try {
+			effects.activate(clone, user);
+		} catch (RuntimeException failure) {
+			partialFailure = failure;
+		}
 		if (clone.isTimed()) {
 			clone.setActive(true);
 			if (!clone.isLastForever()) {
@@ -224,6 +243,9 @@ public class PerkHandler {
 			activePerks.add(clone);
 		}
 
+		if (partialFailure != null) {
+			throw partialFailure;
+		}
 		if (clone.getReActivateEffectsTimer() > 0) {
 			final Perk clonedFinal = clone;
 			timer.scheduleAtFixedRate(new TimerTask() {
@@ -455,8 +477,19 @@ public class PerkHandler {
 		}
 	}
 
-	public void addQue(MCPerksUser user, Perk perk) {
+	public synchronized void addQue(MCPerksUser user, Perk perk) {
+		enqueue(user, perk);
+	}
+
+	public synchronized boolean enqueue(MCPerksUser user, Perk perk) {
+		// Keep the first pending request for a player, even across wrapper instances.
+		for (MCPerksUser waiting : que.keySet()) {
+			if (waiting.getUUID().equals(user.getUUID())) {
+				return false;
+			}
+		}
 		que.put(user, perk);
+		return true;
 	}
 
 	/**
@@ -469,18 +502,25 @@ public class PerkHandler {
 		loadedPerks.put(key, p);
 	}
 
-	public void checkQue() {
-		if (!que.isEmpty() && activePerks.size() == 0) {
-			for (Entry<MCPerksUser, Perk> entry : que.entrySet()) {
-				entry.getValue().runPerk(entry.getKey());
-				que.remove(entry.getKey());
-				return;
+	public synchronized void checkQue() {
+		while (!que.isEmpty() && activePerks.isEmpty()) {
+			var iterator = que.entrySet().iterator();
+			var entry = iterator.next();
+			MCPerksUser user = entry.getKey();
+			Perk current = loadedPerks.get(entry.getValue().getPerk());
+			iterator.remove();
+			if (current != null) {
+				try {
+					current.runPerk(user);
+				} catch (RuntimeException failure) {
+					plugin.getLogger().log(java.util.logging.Level.SEVERE,
+							"Failed queued perk " + current.getPerk(), failure);
+				}
 			}
-
 		}
 	}
 
-	public void clearQueue() {
+	public synchronized void clearQueue() {
 		que.clear();
 	}
 

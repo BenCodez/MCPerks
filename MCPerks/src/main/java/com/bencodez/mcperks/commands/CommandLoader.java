@@ -719,11 +719,13 @@ public class CommandLoader {
 					public void execute(CommandSender sender, String[] args) {
 						synchronized (activationsLock) {
 							MCPerksUser user = plugin.getMcperksUserManager().getMCPerksUser(args[1]);
-							user.addActivation(-Integer.parseInt(args[3]));
-							if (user.getActivations(args[2]) < 0) {
-								user.setActivations(args[2], 0);
+							int amount = Integer.parseInt(args[3]);
+							if (amount < 0) {
+								sendMessage(sender, "&cEnter a non-negative amount.");
+								return;
 							}
-							sendMessage(sender, "&cSet activations to " + user.getActivations());
+							user.setActivations(args[2], Math.max(0, user.getActivations(args[2]) - amount));
+							sendMessage(sender, "&cSet activations to " + user.getActivations(args[2]));
 						}
 					}
 				});
