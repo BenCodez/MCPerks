@@ -1,0 +1,27 @@
+package com.bencodez.mcperks.tests.listeners;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.junit.jupiter.api.Test;
+
+import com.bencodez.mcperks.perk.Effect;
+
+class AutoBlockRefillResourceTest {
+    @Test
+    void bundledDefinitionIsDisabledAndRecognized() throws Exception {
+        try (var stream = getClass().getResourceAsStream("/Perks/AutoBlockRefill.yml")) {
+            assertNotNull(stream);
+            var config = new YamlConfiguration();
+            config.load(new InputStreamReader(stream, StandardCharsets.UTF_8));
+            assertEquals(Boolean.FALSE, config.get("Enabled"));
+            assertEquals(List.of("AutoBlockRefill"), config.getStringList("Effects"));
+            assertSame(Effect.AutoBlockRefill, Effect.fromString(config.getStringList("Effects").get(0)));
+            assertEquals(60, config.getInt("TimeLasts"));
+        }
+    }
+}

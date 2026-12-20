@@ -33,6 +33,7 @@ import com.bencodez.mcperks.commands.tabcompleter.MCPerksTabCompleter;
 import com.bencodez.mcperks.configs.Config;
 import com.bencodez.mcperks.configs.Lang;
 import com.bencodez.mcperks.data.ServerData;
+import com.bencodez.mcperks.listeners.AutoBlockRefillListener;
 import com.bencodez.mcperks.listeners.EffectListeners;
 import com.bencodez.mcperks.listeners.compatability.McMMOEvents;
 import com.bencodez.mcperks.listeners.compatability.RoseStackerListener;
@@ -42,6 +43,7 @@ import com.bencodez.mcperks.perk.PerkHandler;
 import com.bencodez.mcperks.perk.PerkSystemType;
 import com.bencodez.mcperks.placeholder.MCPerksExpansion;
 import com.bencodez.mcperks.rewardedit.MCPerksRewardEditActivations;
+import com.bencodez.mcperks.scheduling.OwnerTasks;
 import com.bencodez.mcperks.userapi.UserManager;
 import com.bencodez.mcperks.version.Only121VersionHandle;
 import com.bencodez.mcperks.version.Post123VersionHandle;
@@ -116,19 +118,26 @@ public class MCPerksMain extends AdvancedCorePlugin {
 		return this;
 	}
 
-	private com.bencodez.mcperks.listeners.AutoBlockRefillListener autoBlockRefill;
+	private volatile java.util.List<Runnable> beforeReload = java.util.List.of();
+	private volatile java.util.List<Runnable> afterReload = java.util.List.of();
 
 	public void loadListeners() {
-		com.bencodez.mcperks.scheduling.OwnerTasks.initialize(this);
+		OwnerTasks.initialize(this);
+		var before = new java.util.concurrent.CopyOnWriteArrayList<Runnable>();
+		var after = new java.util.concurrent.CopyOnWriteArrayList<Runnable>();
+		beforeReload = before;
+		afterReload = after;
+		EffectListeners effects = new EffectListeners(this);
 		PluginManager pm = getServer().getPluginManager();
 
-		pm.registerEvents(new EffectListeners(this), this);
-		autoBlockRefill = new com.bencodez.mcperks.listeners.AutoBlockRefillListener(this);
-		pm.registerEvents(autoBlockRefill, this);
+		pm.registerEvents(effects, this);
 		if (Bukkit.getPluginManager().getPlugin("mcMMO") != null) {
 			plugin.debug("Loading mcMMO support");
 			pm.registerEvents(new McMMOEvents(this), this);
 		}
+		AutoBlockRefillListener refill = new AutoBlockRefillListener(this);
+		before.add(refill::reload);
+		pm.registerEvents(refill, this);
 
 		if (Bukkit.getPluginManager().getPlugin("RoseStacker") != null) {
 			plugin.debug("Loading RoseStacker support");
@@ -144,7 +153,8 @@ public class MCPerksMain extends AdvancedCorePlugin {
 	 */
 	@Override
 	public void onUnLoad() {
-		com.bencodez.mcperks.scheduling.OwnerTasks.shutdown(this);
+		beforeReload.forEach(Runnable::run);
+		OwnerTasks.shutdown(this);
 		for (Perk perk : getPerkHandler().getActivePerks()) {
 			getMcperksServerData().saveOfflinePerk(perk);
 			perk.deactivatePerk(perk.getActivater());
@@ -484,7 +494,16 @@ public class MCPerksMain extends AdvancedCorePlugin {
 
 	@Override
 	public void reload() {
-		if (autoBlockRefill != null) autoBlockRefill.reload();
+		var finish = afterReload;
+		beforeReload.forEach(Runnable::run);
+		try {
+			reloadConfiguration();
+		} finally {
+			finish.forEach(Runnable::run);
+		}
+	}
+
+	private void reloadConfiguration() {
 		configFile.reloadData();
 		perkSystemType = configFile.getPerkSystemType();
 		Lang.getInstance().reloadData();

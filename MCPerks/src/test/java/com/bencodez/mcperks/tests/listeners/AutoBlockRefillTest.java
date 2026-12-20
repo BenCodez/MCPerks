@@ -76,6 +76,35 @@ class AutoBlockRefillTest {
     private void consumeAndRun() { slots[event.getHand() == EquipmentSlot.OFF_HAND ? 40 : 0] = null; scheduler.timers.remove().run(); }
     private void unchangedSource() { assertNotNull(slots[2], "source stack must remain present"); assertEquals(16, slots[2].getAmount()); }
 
+    @Test void harvestValidationCannotRefillButTheNextRealPlacementCan() throws Exception {
+        // This branch also builds independently of the harvest feature.
+        Assumptions.assumeTrue(Effect.fromString("RightClickHarvest") != null);
+        var type = Class.forName("com.bencodez.mcperks.listeners.RightClickHarvest");
+        var harvest = type.getConstructor(MCPerksMain.class).newInstance(plugin);
+        var notify = type.getDeclaredMethod("notifyReplant", BlockPlaceEvent.class);
+        notify.setAccessible(true);
+        String key = "MCPerks.ReplantValidation";
+        var markers = new ArrayList<org.bukkit.metadata.MetadataValue>();
+        when(player.getMetadata(key)).thenReturn(markers);
+        doAnswer(call -> { markers.add(call.getArgument(1)); return null; })
+                .when(player).setMetadata(eq(key), any(org.bukkit.metadata.MetadataValue.class));
+        doAnswer(call -> { markers.clear(); return null; }).when(player).removeMetadata(key, plugin);
+        doAnswer(call -> {
+            assertSame(event, markers.get(0).value());
+            listener.place(event);
+            return null;
+        }).when(scheduler.lifecycle.manager).callEvent(event);
+        notify.invoke(harvest, event);
+        verify(scheduler.lifecycle.manager).callEvent(event);
+        assertTrue(markers.isEmpty());
+        assertTrue(scheduler.timers.isEmpty());
+        unchangedSource();
+        admit();
+        consumeAndRun();
+        assertNull(slots[2]);
+        assertEquals(16, slots[0].getAmount());
+    }
+
     @Test void movesWholeStackAfterVanillaConsumptionOnlyOnce() {
         admit(); Runnable callback = scheduler.timers.remove(); slots[0] = null;
         callback.run(); assertNull(slots[2]); assertEquals(16, slots[0].getAmount());

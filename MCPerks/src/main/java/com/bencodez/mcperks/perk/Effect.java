@@ -95,6 +95,8 @@ public enum Effect {
 
 	AutoPickupItems,
 
+	AutoBlockRefill,
+
 	TreeHarvest,
 
 	AutoPlant,
@@ -113,9 +115,7 @@ public enum Effect {
 
 	AllRepair,
 
-	RandomAllRepair,
-
-	AutoBlockRefill;
+	RandomAllRepair;
 
 	public static Effect fromString(String str) {
 		for (Effect eff : values()) {

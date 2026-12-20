@@ -1,5 +1,6 @@
 package com.bencodez.mcperks.listeners;
 
+import java.util.concurrent.atomic.AtomicLong;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
@@ -20,15 +21,16 @@ import com.bencodez.mcperks.scheduling.OwnerTasks;
 /** Refills only after vanilla consumes the final placed item. No storage or accounting. */
 public final class AutoBlockRefillListener implements Listener {
     private final MCPerksMain plugin;
-    private long generation;
+    private final AtomicLong generation = new AtomicLong();
 
     public AutoBlockRefillListener(MCPerksMain plugin) { this.plugin = plugin; }
 
     /** Retire callbacks admitted before configuration/active perks are replaced. */
-    public void reload() { generation++; }
+    public void reload() { generation.incrementAndGet(); }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void place(BlockPlaceEvent event) {
+        long admitted = generation.get();
         Player player = event.getPlayer();
         if (event.isCancelled() || !event.canBuild() || player.getGameMode() != GameMode.SURVIVAL) return;
         for (var marker : player.getMetadata("MCPerks.ReplantValidation")) {
@@ -41,14 +43,13 @@ public final class AutoBlockRefillListener implements Listener {
         RefillPlan plan = RefillPlan.capture(player.getInventory(), event.getHand(), placed);
         if (plan == null) return;
         var world = player.getWorld();
-        long admitted = generation;
         OwnerTasks.later(plugin, player, () -> {
-            if (generation != admitted || event.isCancelled() || !event.canBuild()
+            if (generation.get() != admitted || event.isCancelled() || !event.canBuild()
                     || !player.isOnline() || Bukkit.getPlayer(player.getUniqueId()) != player
                     || player.getWorld() != world || player.getInventory() != plan.inventory()
                     || player.getGameMode() != GameMode.SURVIVAL
                     || eligible(player, placed, block, perk) == null) return;
-            plan.apply();
+            if (generation.get() == admitted) plan.apply();
         }, () -> {}, 1);
     }
 
