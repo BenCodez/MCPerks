@@ -75,6 +75,8 @@ final class Protection implements Listener {
             probe.activate(perk, 90);
         }
         probe.later(12, () -> {
+            probe.check(player.getLocation().distanceSquared(new Location(player.getWorld(), 0.5, 65, 0.5)) < 1,
+                    "arena teleport not acknowledged: " + player.getLocation());
             probe.getLogger().info("PROBE_ACTION start");
             probe.later(80, () -> {
                 probe.getLogger().info("PROBE_ACTION stop");

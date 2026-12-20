@@ -38,6 +38,7 @@ def play(root, controls):
     version = json.loads((root / "version.json").read_text())
     protocol = version["protocol_version"]
     phase = "login"
+    loaded = False
     with socket.create_connection(("127.0.0.1", 25565), timeout=30) as sock:
         stream = sock.makefile("rb")
 
@@ -55,6 +56,9 @@ def play(root, controls):
             # Called by the console reader only after the plugin sets up the arena.
             print("Client action", cue, flush=True)
             if cue in ("start", "stop"):
+                # The arena teleport is absolute and the stone floor is at Y=64.
+                if cue == "start":
+                    reply("move_player_pos", struct.pack(">dddB", 0.5, 65.0, 0.5, 1))
                 action, sequence = (0, 1) if cue == "start" else (2, 2)
                 pos = struct.pack(">Q", (1 << 38) | 65)
                 reply("player_action", varint(action) + pos + bytes([4]) + varint(sequence))
@@ -98,10 +102,12 @@ def play(root, controls):
             elif packet == "player_position":
                 ack = varint(read_int(data))
                 position = data.read(24)
+                print("Player position", struct.unpack(">ddd", position), "bytes", size, flush=True)
                 if version["id"].startswith("26."):
                     # 26.3+ echoes XYZ and yaw/pitch for our absolute teleports.
                     data.read(24)  # velocity
                     ack += position + data.read(8)
                 reply("accept_teleportation", ack)
-                reply("player_loaded")
-                reply("move_player_pos", position + bytes([1]))
+                if not loaded:
+                    reply("player_loaded")
+                    loaded = True
