@@ -80,6 +80,27 @@ public class Perk {
 		}
 	}
 
+	/** Only active recipients receive effects. Offline recipients must qualify again on join. */
+	public List<String> restartRecipients() {
+		Set<String> recipients = new HashSet<>(effectedPlayers);
+		recipients.addAll(suspended);
+		return new ArrayList<>(recipients);
+	}
+
+	void restoreRecipients(List<String> saved) {
+		Set<String> previous = new HashSet<>();
+		for (String id : saved) {
+			try {
+				previous.add(UUID.fromString(id).toString());
+			} catch (IllegalArgumentException invalid) {
+				// Ignore malformed entries without expanding the original audience.
+			}
+		}
+		effectedPlayers.retainAll(previous);
+		previous.removeAll(effectedPlayers);
+		suspended.addAll(previous);
+	}
+
 	public boolean modifiersSuspended(String id) {
 		return suspended.contains(id);
 	}
@@ -433,9 +454,18 @@ public class Perk {
 		return new Perk(this);
 	}
 
+	public synchronized void suspendForRestart() {
+		if (!isActive()) return;
+		finish(activater, true);
+	}
+
 	public synchronized void deactivatePerk(MCPerksUser user) {
-		expired = true;
+		finish(user, false);
+	}
+
+	private void finish(MCPerksUser user, boolean restarting) {
 		setExperation(user, 0);
+		expired = true;
 		setActive(false);
 		// Main.plugin.getEffectHandler().deactivate(this);
 		MCPerksMain.plugin
@@ -448,6 +478,14 @@ public class Perk {
 			effect.removeEffect(plugin, this, cleanup);
 		}
 
+		if (restarting) {
+			if (getBossBar() != null) getBossBar().hide();
+			return;
+		}
+		notifyDeactivation(user);
+	}
+
+	private void notifyDeactivation(MCPerksUser user) {
 		String msg = ConfigPerks.getInstance().getPerkDeactivated(perk).replace("%Perk%", getName());
 		// ArrayList<User> users = new ArrayList<User>();
 		boolean perkRewards = plugin.getRewardHandler().hasRewards(ConfigPerks.getInstance().getData(perk),
@@ -890,8 +928,8 @@ public class Perk {
 
 				@Override
 				public void run() {
-					if (isActive()) {
-						deactivatePerk(user);
+					synchronized (Perk.this) {
+						if (isActive()) deactivatePerk(user);
 					}
 				}
 			};
@@ -1065,5 +1103,4 @@ public class Perk {
 		}
 		return str;
 	}
-
 }

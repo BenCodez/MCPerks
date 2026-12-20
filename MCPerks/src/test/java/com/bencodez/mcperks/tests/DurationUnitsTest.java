@@ -22,4 +22,34 @@ class DurationUnitsTest {
 		assertThrows(ArithmeticException.class, () -> PerkDuration.hideTicks("2000d"));
 		assertEquals("30s", PerkDuration.display(30000));
 	}
+
+	@Test
+	void restartUsesTheStoredDeadlineEvenForCustomDurations() {
+		long now = 1700000000000L;
+		assertEquals(0, PerkDuration.remainingSeconds(0, now));
+		assertEquals(0, PerkDuration.remainingSeconds(-2, now));
+		assertEquals(0, PerkDuration.remainingSeconds(now - 1, now));
+		assertEquals(0, PerkDuration.remainingSeconds(now, now));
+		assertEquals(1, PerkDuration.remainingSeconds(now + 1, now));
+		assertEquals(2, PerkDuration.remainingSeconds(now + 1001, now));
+		assertEquals(86400, PerkDuration.remainingSeconds(now + 86400000L, now));
+		assertEquals(-1, PerkDuration.remainingSeconds(-1, now));
+	}
+
+	@Test
+	void restartOverridesInfiniteDefaultsAndDoesNotRepeatRewards() throws Exception {
+		var method = PerkHandler.class.getDeclaredMethod("resumeGrant", Perk.class, long.class, long.class);
+		method.setAccessible(true);
+		Perk grant = mock(Perk.class);
+		var effects = new java.util.ArrayList<>(java.util.List.of(Effect.Fortune, Effect.Commands,
+				Effect.GlobalCommands, Effect.Rewards));
+		when(grant.getEffects()).thenReturn(effects);
+		when(grant.getTime()).thenReturn(-1);
+		assertEquals(0, method.invoke(null, grant, 1000L, 1000L));
+		verify(grant, never()).setTime(anyInt());
+		assertEquals(5, method.invoke(null, grant, 5500L, 1000L));
+		verify(grant).setTime(5);
+		verify(grant).setEffects(new java.util.ArrayList<>(java.util.List.of(Effect.Fortune)));
+		assertEquals(4, effects.size());
+	}
 }

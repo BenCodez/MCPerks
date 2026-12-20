@@ -59,6 +59,27 @@ class GrantModifiersTest {
 	}
 
 	@Test
+	void restoredRecipientsWaitForEligibilityAndExcludeNewPlayers() throws Exception {
+		try (var config = mockStatic(ConfigPerks.class)) {
+			ConfigPerks data = mock(ConfigPerks.class);
+			config.when(ConfigPerks::getInstance).thenReturn(data);
+			when(data.getPerkDescription(anyString())).thenReturn("");
+			Perk grant = new Perk("test").clone();
+			String offline = UUID.randomUUID().toString();
+			String online = UUID.randomUUID().toString();
+			grant.getEffectedPlayers().addAll(List.of(online, UUID.randomUUID().toString()));
+			var restore = Perk.class.getDeclaredMethod("restoreRecipients", List.class);
+			restore.setAccessible(true);
+			restore.invoke(grant, List.of(offline, online, "invalid"));
+			assertEquals(List.of(online), grant.getEffectedPlayers());
+			assertTrue(grant.modifiersSuspended(offline));
+			assertEquals(Set.of(offline, online), Set.copyOf(grant.restartRecipients()));
+			grant.setModifiersSuspended(offline, false);
+			assertEquals(List.of(online, offline), grant.getEffectedPlayers());
+		}
+	}
+
+	@Test
 	void bareEffectsInheritOnlyTheirOwnDefinitionsFirstPercentage() {
 		try (var config = mockStatic(ConfigPerks.class)) {
 			ConfigPerks data = mock(ConfigPerks.class);
