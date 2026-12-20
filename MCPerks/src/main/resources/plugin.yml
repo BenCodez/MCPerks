@@ -1,5 +1,5 @@
 name: ${project.name}
-description: Some EULA friendly perks.
+description: Configurable player and group perks with timed effects.
 author: BenCodez
 version: "${project.version}"
 main: com.bencodez.mcperks.MCPerksMain
@@ -7,6 +7,10 @@ softdepend:
 - VotingPlugin
 - Vault
 - RoseStacker
+- PlaceholderAPI
+- mcMMO
+- Towny
+- Factions
 api-version: 1.13
 commands:
   mcperks:
@@ -15,9 +19,9 @@ commands:
     - mcp
     - perks
   mcperksreload:
-    description: MCPerks commands
+    description: Reload MCPerks configuration and perk definitions
   mcperkshelp:
-    description: MCPerks commands
+    description: Show MCPerks command help
   mcperksdiagnose:
     description: Inspect perk configuration and active grants
     # Read-only. Examples: /mcperksdiagnose Alex and /mcperksdiagnose Alex Miner
@@ -25,7 +29,20 @@ commands:
     permission: MCPerks.Admin.Diagnose
 permissions:
   MCPerks.AllPerks:
-    description: Permission for all perks
+    description: Open the perk menu and activate any loaded perk
+    default: op
+  MCPerks.Help:
+    description: Show MCPerks command help
+    default: op
+  MCPerks.GUI:
+    description: Open the perk menu
+    default: op
+  MCPerks.Edit:
+    description: Edit perk definitions in the menu
+    default: op
+  MCPerks.Reload:
+    description: Reload MCPerks configuration
+    default: op
   MCPerks.Admin.Diagnose:
     description: Inspect perk configuration and active grants for online players
     default: op
