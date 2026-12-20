@@ -219,34 +219,30 @@ class PerkDiagnosticsTest {
 	}
 
 	@Test
-	void describesSharedPermissionSeparatelyFromRecordedRecipients() {
+	void describesConfiguredAndRetainedPermissionsSeparatelyFromRecordedRecipients() {
 		Perk definition = perk("Miner");
 		PerkSystemType scope = PerkSystemType.PERMISSION;
-		String original = scope.getPermissionRequired();
-		try {
-			scope.setPermissionRequired("example.audience");
-			when(definition.getPerkType()).thenReturn(scope);
-			when(handler.getLoadedPerks()).thenReturn(Map.of("Miner", definition));
-			grants.add(grant(-1));
+		when(definition.getAudiencePermission()).thenReturn("example.audience");
+		when(definition.getPerkType()).thenReturn(scope);
+		when(handler.getLoadedPerks()).thenReturn(Map.of("Miner", definition));
+		grants.add(grant(-1));
 
-			run("Alex", "Miner");
-			assertTrue(has("Missing current shared PERMISSION-scope permission: example.audience"));
-			assertTrue(has("player in recipient list"));
+		run("Alex", "Miner");
+		assertTrue(has("Missing PERMISSION-scope permission: example.audience"));
+		assertTrue(has("player in recipient list"));
 
-			output.clear();
-			when(definition.getPerkType()).thenReturn(PerkSystemType.PLAYER);
-			Perk retained = grants.getFirst();
-			when(retained.getPerkType()).thenReturn(scope);
-			run("Alex", "Miner");
-			assertTrue(has("Missing current shared PERMISSION-scope permission: example.audience"));
+		output.clear();
+		when(definition.getPerkType()).thenReturn(PerkSystemType.PLAYER);
+		Perk retained = grants.getFirst();
+		when(retained.getPerkType()).thenReturn(scope);
+		when(retained.getAudiencePermission()).thenReturn("example.retained");
+		run("Alex", "Miner");
+		assertTrue(has("Missing PERMISSION-scope permission: example.retained"));
 
-			output.clear();
-			when(handler.getLoadedPerks()).thenReturn(Map.of());
-			run("Alex", "Miner");
-			assertTrue(has("Missing current shared PERMISSION-scope permission: example.audience"));
-		} finally {
-			scope.setPermissionRequired(original);
-		}
+		output.clear();
+		when(handler.getLoadedPerks()).thenReturn(Map.of());
+		run("Alex", "Miner");
+		assertTrue(has("Missing PERMISSION-scope permission: example.retained"));
 	}
 
 	@Test

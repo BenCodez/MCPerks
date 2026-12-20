@@ -116,12 +116,18 @@ public final class PerkDiagnostics implements CommandExecutor {
 			describe(lines, "Configured definition", definition, world);
 		}
 
-		boolean permissionScope = (definition != null && definition.getPerkType() == PerkSystemType.PERMISSION)
-				|| matching.stream().anyMatch(grant -> grant.getPerkType() == PerkSystemType.PERMISSION);
-		if (permissionScope) {
-			String audiencePermission = PerkSystemType.PERMISSION.getPermissionRequired();
-			if (!audiencePermission.isBlank() && !player.hasPermission(audiencePermission)) {
-				lines.add("Missing current shared PERMISSION-scope permission: " + audiencePermission);
+		Set<String> permissions = new LinkedHashSet<>();
+		if (definition != null && definition.getPerkType() == PerkSystemType.PERMISSION) {
+			permissions.add(definition.getAudiencePermission());
+		}
+		for (Perk grant : matching) {
+			if (grant.getPerkType() == PerkSystemType.PERMISSION) {
+				permissions.add(grant.getAudiencePermission());
+			}
+		}
+		for (String permission : permissions) {
+			if (!player.hasPermission(permission)) {
+				lines.add("Missing PERMISSION-scope permission: " + permission);
 			}
 		}
 

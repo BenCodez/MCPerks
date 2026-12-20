@@ -74,8 +74,8 @@ public class MCPerksTabCompleter implements TabCompleter {
 								if (!cmds.contains("False")) {
 									cmds.add("False");
 								}
-							} else if (arg.equalsIgnoreCase("(number)")) {
-
+							} else if (arg.equalsIgnoreCase("(number)") || arg.equalsIgnoreCase("(duration)")) {
+								// Free-form arguments have no suggestions.
 							} else if (!cmds.contains(arg)) {
 								cmds.add(arg);
 							}

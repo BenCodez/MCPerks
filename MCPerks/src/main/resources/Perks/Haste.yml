@@ -1,5 +1,6 @@
 # Apply a mining speed potion.
 # Amplifier starts at zero, so 2 gives level III.
+# The potion has its own Duration. This instant perk has no active TimeLasts timer.
 Enabled: true
 # Each player must wait 24h between uses. Set to 30m for a shorter cooldown.
 CoolDown: 24h

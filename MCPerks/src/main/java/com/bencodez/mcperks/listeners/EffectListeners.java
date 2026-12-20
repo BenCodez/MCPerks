@@ -611,11 +611,13 @@ public class EffectListeners implements Listener {
 						perk.addEffectedPlayer(player.getUniqueId().toString());
 						giveEffect = true;
 					} else if (perk.getPerkType().equals(PerkSystemType.PERMISSION)) {
-						if (player.hasPermission(perk.getPerkType().getPermissionRequired())) {
+						if (player.hasPermission(perk.getAudiencePermission())) {
 							perk.addEffectedPlayer(player.getUniqueId().toString());
 							giveEffect = true;
 						}
 					}
+					boolean audienceAllowed = giveEffect;
+					if (perk.isOnlyGiveOnce()) perk.resumePairedCommands(player, audienceAllowed);
 					if (perk.getEffectedPlayers().contains(player.getUniqueId().toString())) {
 						giveEffect = true;
 					}
@@ -655,7 +657,7 @@ public class EffectListeners implements Listener {
 						perk.addEffectedPlayer(player.getUniqueId().toString());
 						giveEffect = true;
 					} else if (perk.getPerkType().equals(PerkSystemType.PERMISSION)) {
-						if (player.hasPermission(perk.getPerkType().getPermissionRequired())) {
+						if (player.hasPermission(perk.getAudiencePermission())) {
 							perk.addEffectedPlayer(player.getUniqueId().toString());
 							giveEffect = true;
 						}

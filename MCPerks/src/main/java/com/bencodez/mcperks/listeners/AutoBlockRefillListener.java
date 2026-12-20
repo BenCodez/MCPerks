@@ -65,7 +65,7 @@ public final class AutoBlockRefillListener implements Listener {
                     || !perk.getEffectedPlayers().contains(player.getUniqueId().toString())
                     || !definition.isNotInDisabledWorld(player.getWorld().getName())) continue;
             if (perk.getPerkType() == PerkSystemType.PERMISSION
-                    && !player.hasPermission(perk.getPerkType().getPermissionRequired())) continue;
+                    && !player.hasPermission(perk.getAudiencePermission())) continue;
             if (!definition.getWhitelistedBlocks().isEmpty() && !definition.getWhitelistedBlocks().contains(block)) continue;
             if (definition.getBlacklistedBlocks().contains(block)) continue;
             if (!definition.getWhitelistedTools().isEmpty() && !definition.getWhitelistedTools().contains(placed.getType())) continue;

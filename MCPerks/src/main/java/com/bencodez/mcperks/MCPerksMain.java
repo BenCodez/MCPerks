@@ -162,9 +162,17 @@ public class MCPerksMain extends AdvancedCorePlugin {
 	public void onUnLoad() {
 		beforeReload.forEach(Runnable::run);
 		OwnerTasks.shutdown(this);
+		getPerkHandler().clearQueue();
 		for (Perk perk : getPerkHandler().getActivePerks()) {
-			getMcperksServerData().saveOfflinePerk(perk);
-			perk.deactivatePerk(perk.getActivater());
+			if (perk.isActive()) getMcperksServerData().saveOfflinePerk(perk);
+		}
+		if (!getPerkHandler().getActivePerks().isEmpty()) getMcperksServerData().saveData();
+		for (Perk perk : getPerkHandler().getActivePerks()) {
+			try {
+				perk.suspendForRestart();
+			} catch (RuntimeException failure) {
+				getLogger().log(java.util.logging.Level.WARNING, "Unable to clean up " + perk.getPerk(), failure);
+			}
 		}
 		HandlerList.unregisterAll(plugin);
 		plugin = null;
@@ -197,48 +205,7 @@ public class MCPerksMain extends AdvancedCorePlugin {
 			versionHandle = new Post123VersionHandle();
 		}
 
-		getBukkitScheduler().runTaskAsynchronously(this, new Runnable() {
-
-			@Override
-			public void run() {
-				if (getMcperksServerData().getData().isConfigurationSection("OfflinePerk")) {
-					for (String uuid : getMcperksServerData().getData().getConfigurationSection("OfflinePerk")
-							.getKeys(false)) {
-						if (getMcperksServerData().getData().isConfigurationSection("OfflinePerk." + uuid)) {
-							for (String perk : getMcperksServerData().getData()
-									.getConfigurationSection("OfflinePerk." + uuid).getKeys(false)) {
-
-								long timeLast = getMcperksServerData().getData()
-										.getLong("OfflinePerk." + uuid + "." + perk + ".Experiaton");
-								debug(uuid + "/" + perk + "/" + timeLast);
-								Timestamp timestamp = null;
-								if (timeLast > 0) {
-									timestamp = new Timestamp(timeLast);
-									timeLast = 0;
-								}
-								boolean activate = true;
-								if (timestamp != null) {
-									if (timestamp.after(new Timestamp(Calendar.getInstance().getTime().getTime()))) {
-										// not activating
-										activate = false;
-									}
-								}
-								if (activate) {
-									debug("Activating perk from shutdown " + perk + "/" + uuid + "/" + timeLast);
-									getPerkHandler().activePerk(getPerkHandler().getPerk(perk),
-											getMcperksUserManager().getMCPerksUser(UUID.fromString(uuid)),
-											(int) timeLast, timestamp);
-								}
-
-							}
-						}
-					}
-				}
-
-				getMcperksServerData().getData().set("OfflinePerk", null);
-				getMcperksServerData().saveData();
-			}
-		});
+		getBukkitScheduler().runTask(this, this::restoreOfflinePerks);
 
 		getJavascriptEngineRequests().add(new JavascriptPlaceholderRequest("MCPerks") {
 
@@ -522,5 +489,37 @@ public class MCPerksMain extends AdvancedCorePlugin {
 	public void updateHook() {
 		setConfigData(configFile.getData());
 		getOptions().setFormatNoPerms(Lang.getInstance().getNoPermission());
+	}
+
+	private void restoreOfflinePerks() {
+		if (!isEnabled()) return;
+		var data = getMcperksServerData().getData();
+		var saved = data.getConfigurationSection("OfflinePerk");
+		if (saved == null) return;
+		for (String uuid : saved.getKeys(false)) {
+			var entries = saved.getConfigurationSection(uuid);
+			if (entries == null) continue;
+			for (String name : entries.getKeys(false)) {
+				// Preserve the original on-disk spelling and absolute millisecond deadline.
+				long deadline = entries.getLong(name + ".Experiaton");
+				int seconds = PerkDuration.remainingSeconds(deadline, System.currentTimeMillis());
+				if (seconds == 0) {
+					entries.set(name, null);
+					continue;
+				}
+				Perk definition = getPerkHandler().getPerk(name);
+				if (definition == null) continue;
+				try {
+					var user = getMcperksUserManager().getMCPerksUser(UUID.fromString(uuid));
+					getPerkHandler().activePerk(definition, user, seconds, new Timestamp(deadline));
+					entries.set(name, null);
+				} catch (RuntimeException failure) {
+					getLogger().log(java.util.logging.Level.WARNING, "Unable to restore perk " + name, failure);
+				}
+			}
+			if (entries.getKeys(false).isEmpty()) saved.set(uuid, null);
+		}
+		if (saved.getKeys(false).isEmpty()) data.set("OfflinePerk", null);
+		getMcperksServerData().saveData();
 	}
 }

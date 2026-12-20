@@ -67,7 +67,8 @@ public class PerkCommandExecutor {
 			}
 
 		} else {
-			sender.sendMessage("Must be a player to use this command");
+			sender.sendMessage(com.bencodez.simpleapi.messages.MessageAPI.colorize(
+					com.bencodez.mcperks.configs.Lang.getInstance().getMustBePlayer()));
 		}
 
 		return false;

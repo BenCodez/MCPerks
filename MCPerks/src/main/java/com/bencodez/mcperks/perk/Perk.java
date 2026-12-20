@@ -122,6 +122,9 @@ public class Perk {
 	@Getter
 	private PerkSystemType perkType;
 
+	@Getter
+	private final String audiencePermission;
+
 	private ArrayList<String> commands;
 
 	@Getter
@@ -186,6 +189,7 @@ public class Perk {
 		commands = perk.commands;
 		mcmmoSkills = perk.mcmmoSkills;
 		perkType = perk.perkType;
+		audiencePermission = perk.audiencePermission;
 		serverWideCoolDown = perk.serverWideCoolDown;
 		blackedListedMobs = perk.blackedListedMobs;
 		whitelistedTools = perk.whitelistedTools;
@@ -237,6 +241,11 @@ public class Perk {
 		commands = ConfigPerks.getInstance().getCommands(perk);
 		mcmmoSkills = ConfigPerks.getInstance().getPerkMCMMOSkills(perk);
 		perkType = ConfigPerks.getInstance().getPerkType(perk);
+		audiencePermission = perkType == PerkSystemType.PERMISSION
+				? ConfigPerks.getInstance().getAudiencePermission(perk) : "";
+		if (perkType == PerkSystemType.PERMISSION && audiencePermission.isBlank()) {
+			throw new IllegalArgumentException("Missing audience permission for " + perk);
+		}
 
 		increasePercent = ConfigPerks.getInstance().getPerkPercentIncrease(perk);
 
@@ -404,21 +413,37 @@ public class Perk {
 		return new Perk(this);
 	}
 
+	public synchronized void suspendForRestart() {
+		if (!isActive()) return;
+		finish(activater, true);
+	}
+
 	public synchronized void deactivatePerk(MCPerksUser user) {
+		finish(user, false);
+	}
+
+	private void finish(MCPerksUser user, boolean restarting) {
 		setExperation(user, 0);
 		setActive(false);
 		// Main.plugin.getEffectHandler().deactivate(this);
 		MCPerksMain.plugin
 				.debug("Perk '" + getPerk() + "' deactivated for " + ArrayUtils.makeStringList(getEffectedPlayers()));
+		ArrayList<String> cleanup = new ArrayList<>(restartRecipients());
 		for (Effect effect : getEffects()) {
-			effect.removeEffect(plugin, this, getEffectedPlayers());
+			// World changes can enable flight even for passive-only recipients.
+			effect.removeEffect(plugin, this, effect == Effect.Fly ? allRecipients() : cleanup);
 		}
 
+		if (!restarting) notifyDeactivation(user);
+		else if (getBossBar() != null) getBossBar().hide();
+	}
+
+	private void notifyDeactivation(MCPerksUser user) {
 		String msg = ConfigPerks.getInstance().getPerkDeactivated(perk).replace("%Perk%", getName());
 		// ArrayList<User> users = new ArrayList<User>();
 		boolean perkRewards = plugin.getRewardHandler().hasRewards(ConfigPerks.getInstance().getData(perk),
 				ConfigPerks.getInstance().getDeactivationEffect());
-		for (String uuid : getEffectedPlayers()) {
+		for (String uuid : dispatchRecipients()) {
 			MCPerksUser u = plugin.getMcperksUserManager().getMCPerksUser(UUID.fromString(uuid));
 			if (!msg.isEmpty()) {
 				u.sendMessage(msg);
@@ -455,15 +480,21 @@ public class Perk {
 	}
 
 	public void execute(MCPerksUser user, int length) {
+		startCooldowns(user);
+		activatePerk(user, length);
+	}
+
+	private void startCooldowns(MCPerksUser user) {
 		user.setPerkCoolDown(this, MiscUtils.getInstance().addSeconds(new Date(), getCoolDown()).getTime());
 		if (getServerWideCoolDown() > 0) {
 			setServerCoolDownTime(MiscUtils.getInstance().addSeconds(new Date(), getServerWideCoolDown()).getTime());
 		}
-		activatePerk(user, length);
 	}
 
 	public void setServerCoolDownTime(long time) {
-		MCPerksMain.plugin.getMcperksServerData().getData().set(getPerk() + ".CoolDown", time);
+		var server = plugin.getMcperksServerData();
+		server.getData().set(getPerk() + ".CoolDown", time);
+		server.saveData();
 	}
 
 	public void forcePerk(String name) {
@@ -499,6 +530,89 @@ public class Perk {
 		return bossBar;
 	}
 
+	// Keep recipients for expiry cleanup even if they lose eligibility on reconnect.
+	private final java.util.Set<String> suspended = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+	public void setModifiersSuspended(String id, boolean suspend) {
+		if (suspend) {
+			if (effectedPlayers.contains(id)) {
+				suspended.add(id);
+				effectedPlayers.remove(id);
+			}
+		} else if (suspended.remove(id) && !effectedPlayers.contains(id)) {
+			effectedPlayers.add(id);
+		}
+	}
+
+	// OnlyGiveOnce limits dispatch, not membership in the passive listener audience.
+	private Set<String> originalRecipients;
+
+	public boolean receivedActivation(String id) {
+		return originalRecipients == null || originalRecipients.contains(id);
+	}
+
+	ArrayList<String> dispatchRecipients() {
+		if (originalRecipients == null) return effectedPlayers;
+		ArrayList<String> recipients = new ArrayList<>(effectedPlayers);
+		recipients.retainAll(originalRecipients);
+		return recipients;
+	}
+
+	public List<String> restartRecipients() {
+		return originalRecipients == null ? allRecipients() : new ArrayList<>(originalRecipients);
+	}
+
+	private ArrayList<String> allRecipients() {
+		Set<String> recipients = new HashSet<>(effectedPlayers);
+		recipients.addAll(suspended);
+		return new ArrayList<>(recipients);
+	}
+
+	void restoreRecipients(List<String> saved) {
+		Set<String> previous = new HashSet<>();
+		for (String id : saved) {
+			try {
+				previous.add(UUID.fromString(id).toString());
+			} catch (IllegalArgumentException invalid) {
+				// Ignore malformed entries without expanding the original audience.
+			}
+		}
+		if (perkType != PerkSystemType.ALL && perkType != PerkSystemType.PERMISSION) {
+			previous.retainAll(effectedPlayers);
+			effectedPlayers.retainAll(previous);
+		}
+		originalRecipients = new HashSet<>(previous);
+		previous.removeAll(effectedPlayers);
+		// Towny and Factions supply their full membership during activation. Never
+		// restore former members merely because their UUID was saved before restart.
+		if (perkType == PerkSystemType.ALL || perkType == PerkSystemType.PERMISSION) {
+			suspended.addAll(previous);
+		}
+	}
+
+	public boolean modifiersSuspended(String id) {
+		return suspended.contains(id);
+	}
+
+	private final Set<String> pendingCommands = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+	void deferOfflineCommands() {
+		if (!effects.contains(Effect.Commands) || disableCommands.isEmpty()) return;
+		for (String id : restartRecipients()) {
+			if (suspended.contains(id) || Bukkit.getPlayer(UUID.fromString(id)) == null) pendingCommands.add(id);
+		}
+	}
+
+	public void resumePairedCommands(Player player, boolean audienceAllowed) {
+		String id = player.getUniqueId().toString();
+		if (!pendingCommands.contains(id) || !isActive()) return;
+		if (perkType == PerkSystemType.PERMISSION && !audienceAllowed) return;
+		if (!effectedPlayers.contains(id) || plugin.getMcperksUserManager().getMCPerksUser(player).isIgnorePerkEffects()) return;
+		if (pendingCommands.remove(id)) {
+			Effect.Commands.runEffect(plugin, this, null, new ArrayList<>(List.of(id)));
+		}
+	}
+
 	public ArrayList<String> getCommands() {
 		return commands;
 	}
@@ -526,6 +640,20 @@ public class Perk {
 	 */
 	public ArrayList<String> getEffectedPlayers() {
 		return effectedPlayers;
+	}
+
+	// Restoration skips one-shot actions once. Timers and later joins use the full definition.
+	private List<Effect> restorationEffects;
+
+	void setRestorationEffects(List<Effect> effects) {
+		restorationEffects = effects;
+	}
+
+	List<Effect> nextActivationEffects() {
+		if (restorationEffects == null) return getEffects();
+		List<Effect> initial = restorationEffects;
+		restorationEffects = null;
+		return initial;
 	}
 
 	public ArrayList<Effect> getEffects() {
@@ -771,6 +899,20 @@ public class Perk {
 	}
 
 	public void runPerk(MCPerksUser user) {
+		PerkHandler handler = plugin.getPerkHandler();
+		synchronized (handler) {
+			if (!handler.activating.add(getPerk())) {
+				return;
+			}
+			try {
+				tryActivate(user);
+			} finally {
+				handler.activating.remove(getPerk());
+			}
+		}
+	}
+
+	private void tryActivate(MCPerksUser user) {
 
 		if (user.isInWorld(disabledWorlds)) {
 			user.sendMessage(Lang.getInstance().getDisabledWorlds());
@@ -813,41 +955,51 @@ public class Perk {
 			}
 		}
 
-		boolean globalActivation = true;
-
-		if (plugin.getConfigFile().getLimitActivations()) {
-			boolean passed = false;
-
-			if (user.getActivations(getPerk()) > 0) {
-				globalActivation = false;
-				passed = true;
-				user.addActivation(getPerk(), -1);
-			}
-
-			if (user.getActivations() > 0) {
-				globalActivation = true;
-				passed = true;
-				user.addActivation(-1);
-			}
-
-			if (!passed) {
-				user.sendMessage(ConfigPerks.getInstance().getPerkLimitReached(perk));
-				return;
-			}
-		}
-
-		runPerkPerk(user, globalActivation);
-
+		runPerkPerk(user, false);
 	}
 
 	public void runPerkPerk(MCPerksUser user, boolean globalActivation) {
-		if (MCPerksMain.plugin.getPerkHandler().getActivePerks().size() != 0 && plugin.getConfigFile().getPerkQue()) {
+		boolean limited = plugin.getConfigFile().getLimitActivations();
+		boolean usePerkCredit = limited && user.getActivations(getPerk()) > 0;
+		if (limited && !usePerkCredit && user.getActivations() <= 0) {
+			user.sendMessage(ConfigPerks.getInstance().getPerkLimitReached(perk));
+			return;
+		}
+		// Queued requests are revalidated when dequeued. No credit is reserved here.
+		if (!plugin.getPerkHandler().getActivePerks().isEmpty() && plugin.getConfigFile().getPerkQue()) {
+			if (!plugin.getPerkHandler().enqueue(user, this)) {
+				user.sendMessage(Lang.getInstance().getData().getString("AlreadyQueued", "&cYou already have a perk queued."));
+				return;
+			}
 			user.sendMessage(ConfigPerks.getInstance().getPerkAddedToQue(perk));
-			MCPerksMain.plugin.getPerkHandler().addQue(user, this);
 			return;
 		}
 
-		execute(user, getTime());
+		if (usePerkCredit) {
+			user.addActivation(getPerk(), -1);
+		} else if (limited) {
+			user.addActivation(-1);
+		}
+		// Only failures before effect dispatch are safe to refund.
+		var granted = new java.util.concurrent.atomic.AtomicBoolean();
+		try {
+			activater = user;
+			plugin.getPerkHandler().activePerk(this, user, getTime(), null, () -> granted.set(true));
+		} finally {
+			if (granted.get()) {
+				if (getLimit() > 0) {
+					user.setPerkTimesUsed(this, user.getPerkTimesUsed(this) + 1);
+				}
+				startCooldowns(user);
+			}
+			if (!granted.get() && limited) {
+				if (usePerkCredit) {
+					user.addActivation(getPerk(), 1);
+				} else {
+					user.addActivation(1);
+				}
+			}
+		}
 	}
 
 	public void scheduleDeactivation(final MCPerksUser user) {
@@ -856,8 +1008,8 @@ public class Perk {
 
 				@Override
 				public void run() {
-					if (isActive()) {
-						deactivatePerk(user);
+					synchronized (Perk.this) {
+						if (isActive()) deactivatePerk(user);
 					}
 				}
 			};
@@ -1031,5 +1183,4 @@ public class Perk {
 		}
 		return str;
 	}
-
 }

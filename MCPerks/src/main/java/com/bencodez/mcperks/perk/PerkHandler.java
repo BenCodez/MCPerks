@@ -72,10 +72,13 @@ public class PerkHandler {
 
 	public Map<Integer, Perk> invPerks = new HashMap<Integer, Perk>();
 
-	public HashMap<MCPerksUser, Perk> que = new HashMap<MCPerksUser, Perk>();
+	public HashMap<MCPerksUser, Perk> que = new java.util.LinkedHashMap<>();
 
 	@Getter
 	private CopyOnWriteArrayList<Perk> activePerks = new CopyOnWriteArrayList<Perk>();
+
+	// A Commands effect can synchronously invoke the same perk before accounting finishes.
+	final java.util.Set<String> activating = new java.util.HashSet<>();
 
 	private Logger activationLog;
 
@@ -120,11 +123,20 @@ public class PerkHandler {
 	}
 
 	public void activePerk(Perk perk, MCPerksUser user, int length, Timestamp timestamp) {
+		activePerk(perk, user, length, timestamp, () -> {});
+	}
+
+	public void activePerk(Perk perk, MCPerksUser user, int length, Timestamp timestamp, Runnable granted) {
 		final Perk clone = perk.clone();
 		clone.setActivater(user);
 		clone.getEffectedPlayers().clear();
 		// A positive length supplied by an admin belongs to this grant only.
-		if (length > 0) clone.setTime(length);
+		if (timestamp != null) {
+			length = resumeGrant(clone, timestamp.getTime(), System.currentTimeMillis());
+			if (length == 0) return;
+		} else if (length > 0) {
+			clone.setTime(length);
+		}
 		ArrayList<Integer> times = new ArrayList<Integer>();
 		if (clone.getTime() > 0) {
 			for (Object raw : ConfigPerks.getInstance().getCountDownTimes(perk.getPerk())) {
@@ -188,10 +200,21 @@ public class PerkHandler {
 
 		} else if (perkType.equals(PerkSystemType.PERMISSION)) {
 			for (Player player : Bukkit.getOnlinePlayers()) {
-				if (player.hasPermission(perkType.getPermissionRequired())) {
+				if (player.hasPermission(clone.getAudiencePermission())) {
 					clone.addEffectedPlayer(player.getUniqueId().toString());
 				}
 			}
+		}
+
+		if (clone.isOnlyGiveOnce()) {
+			var original = clone.getEffectedPlayers();
+			if (timestamp != null) {
+				String path = "OfflinePerk." + user.getUUID() + "." + clone.getPerk() + ".Recipients";
+				var data = plugin.getMcperksServerData().getData();
+				if (data.isList(path)) original = new ArrayList<>(data.getStringList(path));
+			}
+			clone.restoreRecipients(original);
+			if (timestamp != null) clone.deferOfflineCommands();
 		}
 
 		// countdown effects
@@ -205,10 +228,10 @@ public class PerkHandler {
 							cancel();
 							return;
 						}
-						placeholders.put("countdown", "" + (length - time.intValue()));
+						placeholders.put("countdown", "" + (clone.getTime() - time.intValue()));
 						HashMap<String, String> phs = new HashMap<String, String>();
 						phs.putAll(placeholders);
-						for (String uuid : clone.getEffectedPlayers()) {
+						for (String uuid : clone.dispatchRecipients()) {
 							AdvancedCoreUser user = plugin.getUserManager().getUser(UUID.fromString(uuid));
 							user.sendMessage(msg, phs);
 
@@ -228,7 +251,19 @@ public class PerkHandler {
 			}
 		}
 
-		plugin.getEffectHandler().activate(clone, user);
+		// A command or reward may be irreversible even if a subsequent effect fails.
+		// Validate before crossing that boundary, then retain expiry for partial grants.
+		if (clone.getEffects().contains(null)) {
+			throw new IllegalArgumentException("Unknown effect for " + clone.getPerk());
+		}
+		EffectHandler effects = java.util.Objects.requireNonNull(plugin.getEffectHandler());
+		granted.run();
+		RuntimeException partialFailure = null;
+		try {
+			effects.activate(clone, user);
+		} catch (RuntimeException failure) {
+			partialFailure = failure;
+		}
 		if (clone.isTimed()) {
 			clone.setActive(true);
 			if (!clone.isLastForever()) {
@@ -247,6 +282,9 @@ public class PerkHandler {
 			activePerks.add(clone);
 		}
 
+		if (partialFailure != null) {
+			throw partialFailure;
+		}
 		if (clone.getReActivateEffectsTimer() > 0) {
 			final Perk clonedFinal = clone;
 			timer.scheduleAtFixedRate(new TimerTask() {
@@ -384,16 +422,18 @@ public class PerkHandler {
 			}, 1000, (long) timing);
 		}
 
-		boolean perkRewards = plugin.getRewardHandler().hasRewards(ConfigPerks.getInstance().getData(perk.getPerk()),
-				ConfigPerks.getInstance().getActivationEffectPath());
-		for (String uuid : clone.getEffectedPlayers()) {
-			if (perkRewards) {
-				new RewardBuilder(ConfigPerks.getInstance().getData(perk.getPerk()),
-						ConfigPerks.getInstance().getActivationEffectPath()).setGiveOffline(false)
-						.send(plugin.getUserManager().getUser(UUID.fromString(uuid)));
-			} else {
-				new RewardBuilder(plugin.getConfigFile().getData(), plugin.getConfigFile().getActivationEffectPath())
-						.setGiveOffline(false).send(plugin.getUserManager().getUser(UUID.fromString(uuid)));
+		if (timestamp == null) {
+			boolean perkRewards = plugin.getRewardHandler().hasRewards(ConfigPerks.getInstance().getData(perk.getPerk()),
+					ConfigPerks.getInstance().getActivationEffectPath());
+			for (String uuid : clone.getEffectedPlayers()) {
+				if (perkRewards) {
+					new RewardBuilder(ConfigPerks.getInstance().getData(perk.getPerk()),
+							ConfigPerks.getInstance().getActivationEffectPath()).setGiveOffline(false)
+							.send(plugin.getUserManager().getUser(UUID.fromString(uuid)));
+				} else {
+					new RewardBuilder(plugin.getConfigFile().getData(), plugin.getConfigFile().getActivationEffectPath())
+							.setGiveOffline(false).send(plugin.getUserManager().getUser(UUID.fromString(uuid)));
+				}
 			}
 		}
 
@@ -403,8 +443,9 @@ public class PerkHandler {
 			clone.setBossBar(bossBar);
 
 			for (String uuid : clone.getEffectedPlayers()) {
-				if (plugin.getMcperksUserManager().getMCPerksUser(java.util.UUID.fromString(uuid)).isUseBossBar()) {
-					bossBar.addPlayer(Bukkit.getPlayer(java.util.UUID.fromString(uuid)),
+				Player player = Bukkit.getPlayer(UUID.fromString(uuid));
+				if (player != null && plugin.getMcperksUserManager().getMCPerksUser(player).isUseBossBar()) {
+					bossBar.addPlayer(player,
 							plugin.getConfigFile().getBossBarHideInDelay());
 				}
 			}
@@ -412,6 +453,7 @@ public class PerkHandler {
 			scheduleBarUpdate(clone, bossBar, Math.max(1, length));
 		}
 
+		if (timestamp != null) return;
 		clone.announcePerk(user.getPlayerName(), length);
 
 		plugin.getMcperksServerData()
@@ -432,8 +474,19 @@ public class PerkHandler {
 		}
 	}
 
-	public void addQue(MCPerksUser user, Perk perk) {
+	public synchronized void addQue(MCPerksUser user, Perk perk) {
+		enqueue(user, perk);
+	}
+
+	public synchronized boolean enqueue(MCPerksUser user, Perk perk) {
+		// Keep the first pending request for a player, even across wrapper instances.
+		for (MCPerksUser waiting : que.keySet()) {
+			if (waiting.getUUID().equals(user.getUUID())) {
+				return false;
+			}
+		}
 		que.put(user, perk);
+		return true;
 	}
 
 	/**
@@ -446,18 +499,25 @@ public class PerkHandler {
 		loadedPerks.put(key, p);
 	}
 
-	public void checkQue() {
-		if (!que.isEmpty() && activePerks.size() == 0) {
-			for (Entry<MCPerksUser, Perk> entry : que.entrySet()) {
-				entry.getValue().runPerk(entry.getKey());
-				que.remove(entry.getKey());
-				return;
+	public synchronized void checkQue() {
+		while (!que.isEmpty() && activePerks.isEmpty()) {
+			var iterator = que.entrySet().iterator();
+			var entry = iterator.next();
+			MCPerksUser user = entry.getKey();
+			Perk current = loadedPerks.get(entry.getValue().getPerk());
+			iterator.remove();
+			if (current != null) {
+				try {
+					current.runPerk(user);
+				} catch (RuntimeException failure) {
+					plugin.getLogger().log(java.util.logging.Level.SEVERE,
+							"Failed queued perk " + current.getPerk(), failure);
+				}
 			}
-
 		}
 	}
 
-	public void clearQueue() {
+	public synchronized void clearQueue() {
 		que.clear();
 	}
 
@@ -572,26 +632,45 @@ public class PerkHandler {
 	}
 
 	public void loadActivePerks() {
-		Bukkit.getScheduler().runTaskAsynchronously(plugin, new Runnable() {
-
-			@Override
-			public void run() {
-				ArrayList<MCPerksUser> users = new ArrayList<MCPerksUser>();
-				for (String uuid : plugin.getUserManager().getAllUUIDs()) {
-					MCPerksUser user = plugin.getMcperksUserManager().getMCPerksUser(UUID.fromString(uuid));
-					user.userDataFetechMode(UserDataFetchMode.NO_CACHE);
-					users.add(user);
+		// Snapshot before startup consumes OfflinePerk. The legacy scan must never
+		// rediscover a restored permanent grant as a fresh activation.
+		var saved = plugin.getMcperksServerData().getData().getConfigurationSection("OfflinePerk");
+		var savedGrants = new java.util.HashSet<String>();
+		var savedGlobal = new java.util.HashSet<String>();
+		if (saved != null) {
+			for (String id : saved.getKeys(false)) {
+				var records = saved.getConfigurationSection(id);
+				if (records == null) continue;
+				for (String name : records.getKeys(false)) {
+					savedGrants.add(id + "." + name);
+					savedGlobal.add(name);
 				}
-				for (Perk perk : getLoadedPerks().values()) {
-					for (MCPerksUser user : users) {
-						user.userDataFetechMode(UserDataFetchMode.NO_CACHE);
-						if (perk.getExperation(user) < 0) {
-							perk.activatePerk(user, perk.getTime());
-						} else {
-							perk.scheduleDeactivation(user);
+			}
+		}
+		var definitions = new ArrayList<>(getLoadedPerks().values());
+		var permanentGlobal = new java.util.HashSet<String>();
+		for (Perk definition : definitions) {
+			if (definition.getPerkType() == PerkSystemType.ALL
+					&& plugin.getMcperksServerData().getPerkExperation(definition) == -1) {
+				permanentGlobal.add(definition.getPerk());
+			}
+		}
+		plugin.getBukkitScheduler().runTaskAsynchronously(plugin, () -> {
+			var global = new java.util.HashSet<>(savedGlobal);
+			for (String uuid : plugin.getUserManager().getAllUUIDs()) {
+				if (!plugin.isEnabled()) return;
+				MCPerksUser user = plugin.getMcperksUserManager().getMCPerksUser(UUID.fromString(uuid));
+				user.userDataFetechMode(UserDataFetchMode.NO_CACHE);
+				for (Perk perk : definitions) {
+					String name = perk.getPerk();
+					boolean all = perk.getPerkType() == PerkSystemType.ALL;
+					if (all ? !global.add(name) : savedGrants.contains(uuid + "." + name)) continue;
+					if (all ? !permanentGlobal.contains(name) : user.getPerkExperation(perk) != -1) continue;
+					plugin.getBukkitScheduler().runTask(plugin, () -> {
+						if (plugin.isEnabled() && getPerk(name) == perk && getActivePerk(user, perk) == perk) {
+							activePerk(perk, user, -1, new Timestamp(-1));
 						}
-
-					}
+					});
 				}
 			}
 		});
@@ -682,11 +761,12 @@ public class PerkHandler {
 
 	public void reload() {
 		loadedPerks.clear();
-		try {
-			copyPerks();
-		} catch (IOException e) {
-			plugin.getLogger().info("Failed to copy default perks");
-			e.printStackTrace();
+		if (plugin.getConfigFile().getLoadDefaultPerks()) {
+			try {
+				copyPerks();
+			} catch (IOException e) {
+				plugin.getLogger().log(java.util.logging.Level.WARNING, "Failed to copy default perks", e);
+			}
 		}
 		loadEnabledPerks(false);
 
@@ -732,5 +812,19 @@ public class PerkHandler {
 		}
 
 		return sortedMap;
+	}
+
+	private static int resumeGrant(Perk grant, long deadline, long now) {
+		int seconds = PerkDuration.remainingSeconds(deadline, now);
+		if (seconds == 0) return 0;
+		grant.setTime(seconds);
+		// Never replay one-shot actions or change the shared definition on restart.
+		ArrayList<Effect> ongoing = new ArrayList<>(grant.getEffects());
+		// Shutdown ran DisableCommands for a paired capability. Restore its enable side.
+		if (grant.getDisableCommands().isEmpty()) ongoing.removeIf(effect -> effect == Effect.Commands);
+		ongoing.removeAll(java.util.List.of(Effect.GlobalCommands, Effect.Rewards,
+				Effect.HealAll, Effect.CureHunger, Effect.CureSpells));
+		grant.setRestorationEffects(ongoing);
+		return seconds;
 	}
 }

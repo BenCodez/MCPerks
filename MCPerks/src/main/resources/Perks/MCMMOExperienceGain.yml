@@ -1,4 +1,4 @@
-# Requires mcMMO. McmmoXP:100 adds 100 percent to eligible skill XP.
+# Without mcMMO this perk cannot award skill XP. Disable it if mcMMO is absent. McmmoXP:100 adds 100 percent to eligible skill XP.
 # Uncomment MCMMOSkills below to restrict the bonus to the listed skills.
 Enabled: true
 # How long the perk stays active. Use 30s for half a minute.
@@ -12,5 +12,6 @@ Effects:
 - 'McmmoXP:100'
 # MCMMOSkills:
 # - MINING
+# - WOODCUTTING
 Item:
   Material: 'EXPERIENCE_BOTTLE'
