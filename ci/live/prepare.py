@@ -58,9 +58,11 @@ def prepare(server, version):
         tools.mkdir()
         download("https://hub.spigotmc.org/jenkins/job/BuildTools/lastSuccessfulBuild/"
                  "artifact/target/BuildTools.jar", tools / "BuildTools.jar")
-        for attempt in range(3):
+        # BuildTools returned 26.4.1 for the original 26.4 alias.
+        revisions = ["26.4.1", "26.4", "26.4.1"] if version == "26.4" else [version] * 3
+        for attempt, revision in enumerate(revisions):
             try:
-                subprocess.run(["java", "-jar", "BuildTools.jar", "--rev", version,
+                subprocess.run(["java", "-jar", "BuildTools.jar", "--rev", revision,
                                 "--compile", "SPIGOT"], cwd=tools, check=True, timeout=1500)
                 break
             except subprocess.CalledProcessError:

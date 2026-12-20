@@ -1,7 +1,7 @@
 name: Live MCPerks
 on:
   pull_request:
-    branches: [master, ci/live-servers, ci/restart-recovery]
+    branches: [master]
   push:
     branches: [master]
   schedule:
@@ -34,9 +34,16 @@ jobs:
           mvn -B -ntp -f MCPerks/pom.xml -Ptests -DskipTests clean package
           bash ci/live/compile.sh
       - name: Prepare isolated server
+        id: prepare
         run: python3 ci/live/prepare.py ${{ matrix.server }} ${{ matrix.version }}
       - name: Exercise activation, reload and expiration
         run: python3 ci/live/run.py smoke
+      - name: Verify stored grants and credit accounting across restarts
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: python3 ci/live/run.py restart
+      - name: Check native breaks and cancellable events with WorldGuard
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: python3 ci/live/run.py protection
       - name: Preserve diagnostics
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

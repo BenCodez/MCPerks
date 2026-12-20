@@ -122,7 +122,8 @@ public class MCPerksUser extends com.bencodez.advancedcore.api.user.AdvancedCore
 	}
 
 	public void setActivations(int value) {
-		getData().setInt("Activations", value);
+		// Publish to the cache now and request asynchronous persistence before shutdown.
+		getData().setInt("Activations", value, false, true);
 	}
 
 	public void addActivation(int add) {
@@ -138,7 +139,7 @@ public class MCPerksUser extends com.bencodez.advancedcore.api.user.AdvancedCore
 	}
 
 	public void setActivations(String perk, int value) {
-		getData().setInt("PerkActivations_" + perk, value);
+		getData().setInt("PerkActivations_" + perk, value, false, true);
 	}
 
 	public void addActivation(String perk, int add) {

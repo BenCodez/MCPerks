@@ -515,12 +515,35 @@ public class MCPerksMain extends AdvancedCorePlugin {
 					entries.set(name, null);
 					continue;
 				}
-				Perk definition = getPerkHandler().getPerk(name);
-				if (definition == null) continue;
+				if (getPerkHandler().getPerk(name) == null) continue;
 				try {
-					var user = getMcperksUserManager().getMCPerksUser(UUID.fromString(uuid));
-					getPerkHandler().activePerk(definition, user, seconds, new Timestamp(deadline));
-					entries.set(name, null);
+					// A UUID alone may need a storage lookup. AdvancedCore returns the
+					// resolved user to the server scheduler without blocking startup.
+					var owner = getPerkHandler();
+					getUserManager().getUserAsync(UUID.fromString(uuid), resolved -> {
+						if (!isEnabled() || owner != getPerkHandler()) return;
+						try {
+							var current = getMcperksServerData().getData();
+							String path = "OfflinePerk." + uuid + "." + name;
+							if (current.getLong(path + ".Experiaton") != deadline) return;
+							Perk definition = owner.getPerk(name);
+							if (definition == null) return;
+							int remaining = PerkDuration.remainingSeconds(deadline, System.currentTimeMillis());
+							if (remaining != 0) {
+								var user = new com.bencodez.mcperks.userapi.MCPerksUser(this, resolved);
+								owner.activePerk(definition, user, remaining, new Timestamp(deadline));
+							}
+							current.set(path, null);
+							var records = current.getConfigurationSection("OfflinePerk." + uuid);
+							if (records != null && records.getKeys(false).isEmpty()) current.set("OfflinePerk." + uuid, null);
+							var root = current.getConfigurationSection("OfflinePerk");
+							if (root != null && root.getKeys(false).isEmpty()) current.set("OfflinePerk", null);
+							getMcperksServerData().saveData();
+						} catch (RuntimeException failure) {
+							getLogger().log(java.util.logging.Level.WARNING, "Unable to restore perk " + name, failure);
+						}
+					}, failure -> getLogger().log(java.util.logging.Level.WARNING,
+							"Unable to resolve owner for " + name, failure));
 				} catch (RuntimeException failure) {
 					getLogger().log(java.util.logging.Level.WARNING, "Unable to restore perk " + name, failure);
 				}

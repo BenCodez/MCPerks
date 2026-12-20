@@ -104,7 +104,7 @@ public class TreeHarvestEffect {
 							isBottom = true;
 						}
 
-						if (canBreakBlock(player, orgBlock)) {
+						if (canBreakBlock(player, block)) {
 							if (plugin.getPerkHandler().effectActive(Effect.AutoPickupItems,
 									player.getUniqueId().toString(), player.getWorld().getName())) {
 								plugin.getMcperksUserManager().getMCPerksUser(player).giveItems(ArrayUtils
@@ -176,12 +176,15 @@ public class TreeHarvestEffect {
 
 	public boolean canBreakBlock(Player p, Block b) {
 		BlockBreakEvent block = new BlockBreakEvent(b, p);
-		MCPerksMain.plugin.getEffectHandler().getBlockBreakEvents().add(block);
-		Bukkit.getPluginManager().callEvent(block);
-		if (!block.isCancelled()) {
-			return true;
+		var validations = MCPerksMain.plugin.getEffectHandler().getBlockBreakEvents();
+		validations.add(block);
+		try {
+			Bukkit.getPluginManager().callEvent(block);
+			return !block.isCancelled();
+		} finally {
+			// Cancelled validations skip the normal ignoreCancelled listener.
+			validations.remove(block);
 		}
-		return false;
 	}
 
 }
