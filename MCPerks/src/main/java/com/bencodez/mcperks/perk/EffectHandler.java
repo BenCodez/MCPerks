@@ -22,6 +22,10 @@ public class EffectHandler implements Listener {
 	private MCPerksMain plugin;
 	final GrantModifiers grants = new GrantModifiers();
 
+	public void reconcileModifiers(org.bukkit.entity.Player player) {
+		grants.reconcile(plugin, player);
+	}
+
 	public void disconnectModifiers(org.bukkit.entity.Player player) {
 		grants.disconnect(player);
 	}
@@ -63,7 +67,7 @@ public class EffectHandler implements Listener {
 			.synchronizedList(new ArrayList<PlayerInteractEvent>());
 
 	public void activate(Perk perk, MCPerksUser user) {
-		for (Effect effect : perk.getEffects()) {
+		for (Effect effect : perk.nextActivationEffects()) {
 			effect.runEffect(plugin, perk, user, perk.getEffectedPlayers());
 		}
 		if (!perk.isTimed() && !perk.isLastForever()) {

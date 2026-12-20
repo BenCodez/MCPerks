@@ -44,22 +44,29 @@ class DurationUnitsTest {
 	void restartOverridesInfiniteDefaultsAndDoesNotRepeatRewards() throws Exception {
 		var method = PerkHandler.class.getDeclaredMethod("resumeGrant", Perk.class, long.class, long.class);
 		method.setAccessible(true);
-		Perk grant = mock(Perk.class);
+		var next = Perk.class.getDeclaredMethod("nextActivationEffects");
+		next.setAccessible(true);
+		Perk grant = mock(Perk.class, CALLS_REAL_METHODS);
 		var effects = new java.util.ArrayList<>(java.util.List.of(Effect.Fortune, Effect.Commands,
-				Effect.GlobalCommands, Effect.Rewards, Effect.Commands));
-		when(grant.getEffects()).thenReturn(effects);
-		when(grant.getTime()).thenReturn(-1);
+				Effect.GlobalCommands, Effect.Rewards, Effect.Commands, Effect.HealAll, Effect.CureHunger,
+				Effect.CureSpells));
+		grant.setEffects(effects);
+		grant.setTime(-1);
+		doReturn(new java.util.ArrayList<String>()).when(grant).getDisableCommands();
 		assertEquals(0, method.invoke(null, grant, 1000L, 1000L));
-		verify(grant, never()).setTime(anyInt());
+		assertEquals(-1, grant.getTime());
 		assertEquals(5, method.invoke(null, grant, 5500L, 1000L));
-		verify(grant).setTime(5);
-		verify(grant).setEffects(new java.util.ArrayList<>(java.util.List.of(Effect.Fortune)));
-		assertEquals(5, effects.size());
+		assertEquals(5, grant.getTime());
+		assertEquals(java.util.List.of(Effect.Fortune), next.invoke(grant));
+		assertSame(effects, grant.getEffects(), "joins still see the configured effects");
+		assertSame(effects, next.invoke(grant), "timer reactivation uses the full list");
+		assertEquals(8, effects.size());
 
-		when(grant.getDisableCommands()).thenReturn(new java.util.ArrayList<>(java.util.List.of("ability off")));
+		doReturn(new java.util.ArrayList<>(java.util.List.of("ability off"))).when(grant).getDisableCommands();
 		assertEquals(5, method.invoke(null, grant, 5500L, 1000L));
-		verify(grant).setEffects(new java.util.ArrayList<>(java.util.List.of(Effect.Fortune, Effect.Commands, Effect.Commands)));
-		assertEquals(5, effects.size());
+		assertEquals(java.util.List.of(Effect.Fortune, Effect.Commands, Effect.Commands), next.invoke(grant));
+		assertSame(effects, next.invoke(grant));
+		assertEquals(8, effects.size());
 	}
 
 	@Test
@@ -72,6 +79,7 @@ class DurationUnitsTest {
 			config.when(ConfigPerks::getInstance).thenReturn(data);
 			when(data.getPerkDescription(anyString())).thenReturn("");
 			when(data.getPerkEffects("paired")).thenReturn(new java.util.ArrayList<>(java.util.List.of("Commands")));
+			when(data.getDisableCommands("paired")).thenReturn(new java.util.ArrayList<>(java.util.List.of("ability off")));
 			Player player = mock(Player.class);
 			var id = java.util.UUID.randomUUID();
 			when(player.getUniqueId()).thenReturn(id);

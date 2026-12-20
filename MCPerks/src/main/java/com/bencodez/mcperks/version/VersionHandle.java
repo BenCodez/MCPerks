@@ -11,6 +11,11 @@ import com.bencodez.mcperks.MCPerksMain;
 public interface VersionHandle {
 	public AttributeModifier getModifier(double amount, Operation operation);
 
+	// Older versions have no namespaced modifier key to identify safely.
+	default boolean isLegacyAttribute(AttributeModifier modifier) {
+		return false;
+	}
+
 	public boolean isAttribute(MCPerksMain plugin, AttributeModifier attri);
 
 	public boolean hasDamageSourceMethod();

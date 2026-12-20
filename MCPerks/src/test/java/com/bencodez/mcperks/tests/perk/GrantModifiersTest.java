@@ -147,6 +147,9 @@ class GrantModifiersTest {
 		when(player.getAttribute(any())).thenReturn(target);
 		AttributeModifier first = mock(AttributeModifier.class), second = mock(AttributeModifier.class);
 		AttributeModifier foreign = mock(AttributeModifier.class);
+		AttributeModifier legacy = mock(AttributeModifier.class);
+		when(target.getModifiers()).thenReturn(List.of(legacy, foreign), List.of(first, foreign));
+		when(version.isLegacyAttribute(legacy)).thenReturn(true);
 		when(version.getModifier(2, Operation.ADD_NUMBER)).thenReturn(first);
 		when(version.getModifier(5, Operation.ADD_NUMBER)).thenReturn(second);
 		Perk a = mock(Perk.class), b = mock(Perk.class);
@@ -156,13 +159,51 @@ class GrantModifiersTest {
 		grants.change("apply", plugin, player, b, Effect.IncreaseLuck);
 		when(target.getModifiers()).thenReturn(List.of(first, second, foreign));
 		grants.change("apply", plugin, player, b, Effect.IncreaseLuck);
-		verify(target).addModifier(first);
+		var order = inOrder(target);
+		order.verify(target).removeModifier(legacy);
+		order.verify(target).addModifier(first);
 		verify(target).addModifier(second);
 		grants.change("release", plugin, player, a, Effect.IncreaseLuck);
 		verify(target).removeModifier(first);
 		verify(target, never()).removeModifier(second);
 		grants.shutdown();
 		verify(target).removeModifier(second);
+		verify(target, never()).removeModifier(foreign);
+	}
+
+	@Test
+	void migrationRecognizesOnlyTheExactLegacyKeyOnModernServers() {
+		AttributeModifier modifier = mock(AttributeModifier.class);
+		for (VersionHandle handle : List.of(new com.bencodez.mcperks.version.Only121VersionHandle(),
+				new com.bencodez.mcperks.version.Post123VersionHandle())) {
+			when(modifier.getKey()).thenReturn(org.bukkit.NamespacedKey.fromString("mcperks:mcperks"));
+			assertTrue(handle.isLegacyAttribute(modifier));
+			when(modifier.getKey()).thenReturn(org.bukkit.NamespacedKey.fromString("foreign:mcperks"));
+			assertFalse(handle.isLegacyAttribute(modifier));
+			when(modifier.getKey()).thenReturn(org.bukkit.NamespacedKey.fromString("mcperks:grant/live"));
+			assertFalse(handle.isLegacyAttribute(modifier));
+		}
+		assertFalse(new com.bencodez.mcperks.version.Pre121VersionHandle().isLegacyAttribute(modifier));
+	}
+
+	@Test
+	void loginWithoutAnyActivePerksStillRemovesTheOldBonus() {
+		MCPerksMain plugin = mock(MCPerksMain.class);
+		VersionHandle version = mock(VersionHandle.class);
+		when(plugin.getVersionHandle()).thenReturn(version);
+		Player player = mock(Player.class);
+		var attribute = mock(org.bukkit.attribute.Attribute.class);
+		when(version.getAttribute("LUCK", "GENERIC_LUCK")).thenReturn(attribute);
+		AttributeInstance target = mock(AttributeInstance.class);
+		when(player.getAttribute(attribute)).thenReturn(target);
+		AttributeModifier old = mock(AttributeModifier.class);
+		AttributeModifier active = mock(AttributeModifier.class);
+		AttributeModifier foreign = mock(AttributeModifier.class);
+		when(target.getModifiers()).thenReturn(List.of(old, active, foreign));
+		when(version.isLegacyAttribute(old)).thenReturn(true);
+		new com.bencodez.mcperks.perk.EffectHandler(plugin).reconcileModifiers(player);
+		verify(target).removeModifier(old);
+		verify(target, never()).removeModifier(active);
 		verify(target, never()).removeModifier(foreign);
 	}
 

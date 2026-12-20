@@ -604,6 +604,11 @@ public class EffectListeners implements Listener {
 
 	}
 
+	@EventHandler
+	public void onModifierJoin(org.bukkit.event.player.PlayerJoinEvent event) {
+		plugin.getEffectHandler().reconcileModifiers(event.getPlayer());
+	}
+
 	@EventHandler(ignoreCancelled = true)
 	public void onPlayerJoin(AdvancedCoreLoginEvent event) {
 		Player player = event.getPlayer();

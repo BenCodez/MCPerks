@@ -42,6 +42,25 @@ final class GrantModifiers {
 		};
 	}
 
+	// The old key can survive logout even when the grant expired while offline.
+	void reconcile(MCPerksMain plugin, Player player) {
+		if (closed) return;
+		for (Effect effect : Effect.values()) {
+			String name = attributeName(effect);
+			if (name == null) continue;
+			var attribute = plugin.getVersionHandle().getAttribute(name, "GENERIC_" + name);
+			if (attribute == null) continue;
+			AttributeInstance target = player.getAttribute(attribute);
+			if (target != null) removeLegacy(plugin, target);
+		}
+	}
+
+	private void removeLegacy(MCPerksMain plugin, AttributeInstance target) {
+		for (AttributeModifier modifier : List.copyOf(target.getModifiers())) {
+			if (plugin.getVersionHandle().isLegacyAttribute(modifier)) target.removeModifier(modifier);
+		}
+	}
+
 	void dispatch(MCPerksMain plugin, Perk grant, Effect effect, List<String> players, boolean add) {
 		if (closed) return;
 		for (String id : List.copyOf(players)) {
@@ -76,6 +95,7 @@ final class GrantModifiers {
 			return;
 		}
 		if (grant.isClearModifiers()) clearUnowned(target, owned);
+		else removeLegacy(plugin, target);
 		Operation operation = effect == Effect.MoveSpeed ? Operation.MULTIPLY_SCALAR_1 : Operation.ADD_NUMBER;
 		AttributeModifier modifier = plugin.getVersionHandle().getModifier(grant.getIncreasePercent(effect), operation);
 		target.addModifier(modifier);

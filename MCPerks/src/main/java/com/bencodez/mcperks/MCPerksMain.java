@@ -223,6 +223,10 @@ public class MCPerksMain extends AdvancedCorePlugin {
 			}
 		});
 
+		for (var player : Bukkit.getOnlinePlayers()) {
+			OwnerTasks.run(this, player, () -> effectHandler.reconcileModifiers(player), () -> {});
+		}
+
 		Bukkit.getScheduler().runTaskLaterAsynchronously(plugin, new Runnable() {
 
 			@Override
