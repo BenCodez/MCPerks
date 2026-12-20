@@ -9,6 +9,12 @@
 # EXTRA
 DebugLevel: NONE
 
+# Global block-break suppression while SNEAKING or NOT_SNEAKING.
+# An empty list disables suppression.
+PrecisionMode:
+  Condition: SNEAKING
+  Effects: []
+
 # Valid Options:
 # - SQLITE
 # - MYSQL
