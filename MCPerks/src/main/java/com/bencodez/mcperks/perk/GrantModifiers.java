@@ -43,19 +43,23 @@ final class GrantModifiers {
 	}
 
 	// The old key can survive logout even when the grant expired while offline.
-	void reconcile(MCPerksMain plugin, Player player) {
+	synchronized void reconcile(MCPerksMain plugin, Player player) {
 		if (closed) return;
 		for (Effect effect : Effect.values()) {
 			String name = attributeName(effect);
 			if (name == null) continue;
 			AttributeInstance target = plugin.getVersionHandle().getPlayerAttribute(player, name);
-			if (target != null) removeLegacy(plugin, target);
+			if (target != null) removeOrphans(plugin, target, sessions.getOrDefault(player.getUniqueId(), Map.of()));
 		}
 	}
 
-	private void removeLegacy(MCPerksMain plugin, AttributeInstance target) {
+	// An unclean shutdown can persist a grant key without its in-memory owner.
+	private void removeOrphans(MCPerksMain plugin, AttributeInstance target, Map<Key, Applied> owned) {
 		for (AttributeModifier modifier : List.copyOf(target.getModifiers())) {
-			if (plugin.getVersionHandle().isLegacyAttribute(modifier)) target.removeModifier(modifier);
+			if (plugin.getVersionHandle().isAttribute(plugin, modifier)
+					&& owned.values().stream().noneMatch(value -> modifier.equals(value.modifier()))) {
+				target.removeModifier(modifier);
+			}
 		}
 	}
 
@@ -93,7 +97,7 @@ final class GrantModifiers {
 			return;
 		}
 		if (grant.isClearModifiers()) clearUnowned(target, owned);
-		else removeLegacy(plugin, target);
+		else removeOrphans(plugin, target, owned);
 		Operation operation = effect == Effect.MoveSpeed ? Operation.MULTIPLY_SCALAR_1 : Operation.ADD_NUMBER;
 		AttributeModifier modifier = plugin.getVersionHandle().getModifier(grant.getIncreasePercent(effect), operation);
 		target.addModifier(modifier);

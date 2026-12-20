@@ -27,7 +27,7 @@ public class Post123VersionHandle implements VersionHandle {
 	@Override
 	public boolean isAttribute(MCPerksMain plugin, AttributeModifier attri) {
 		NamespacedKey legacy = new NamespacedKey(plugin, "mcperks");
-		return attri.getKey().equals(legacy) || (legacy.getNamespace().equals(attri.getKey().getNamespace())
+		return isLegacyAttribute(attri) || (legacy.getNamespace().equals(attri.getKey().getNamespace())
 				&& attri.getKey().getKey().startsWith("grant/"));
 	}
 

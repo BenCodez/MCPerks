@@ -104,4 +104,43 @@ class DurationUnitsTest {
 			MCPerksMain.plugin = previous;
 		}
 	}
+
+	@Test
+	void onlyGiveOnceEnrollsLateJoinersForPassiveEffectsWithoutGrantingActions() throws Exception {
+		MCPerksMain previous = MCPerksMain.plugin;
+		try (var config = mockStatic(ConfigPerks.class)) {
+			MCPerksMain plugin = mock(MCPerksMain.class, RETURNS_DEEP_STUBS);
+			MCPerksMain.plugin = plugin;
+			ConfigPerks data = mock(ConfigPerks.class);
+			config.when(ConfigPerks::getInstance).thenReturn(data);
+			when(data.getPerkDescription(anyString())).thenReturn("");
+			when(data.getPerkType("passive")).thenReturn(PerkSystemType.ALL);
+			when(data.getOnlyGiveOnce("passive")).thenReturn(true);
+			when(data.getPerkEffects("passive")).thenReturn(new java.util.ArrayList<>(java.util.List.of("NoHunger", "Commands")));
+			Perk grant = spy(new Perk("passive"));
+			var restore = Perk.class.getDeclaredMethod("restoreRecipients", java.util.List.class);
+			restore.setAccessible(true);
+			restore.invoke(grant, java.util.List.of());
+			var active = new java.util.concurrent.CopyOnWriteArrayList<>(java.util.List.of(grant));
+			when(plugin.getPerkHandler().getActivePerks()).thenReturn(active);
+			var event = mock(com.bencodez.advancedcore.listeners.AdvancedCoreLoginEvent.class);
+			Player player = mock(Player.class);
+			var id = java.util.UUID.randomUUID();
+			when(player.getUniqueId()).thenReturn(id);
+			when(event.getPlayer()).thenReturn(player);
+			var listener = new com.bencodez.mcperks.listeners.EffectListeners(plugin);
+			listener.onPlayerJoin(event);
+			listener.onPlayerJoin(event);
+			assertTrue(grant.hasEffect(Effect.NoHunger));
+			assertEquals(java.util.List.of(id.toString()), grant.getEffectedPlayers());
+			assertFalse(grant.receivedActivation(id.toString()));
+			assertTrue(grant.restartRecipients().isEmpty());
+			verify(grant, never()).giveEffect(player);
+			var dispatch = Perk.class.getDeclaredMethod("dispatchRecipients");
+			dispatch.setAccessible(true);
+			assertEquals(java.util.List.of(), dispatch.invoke(grant));
+		} finally {
+			MCPerksMain.plugin = previous;
+		}
+	}
 }

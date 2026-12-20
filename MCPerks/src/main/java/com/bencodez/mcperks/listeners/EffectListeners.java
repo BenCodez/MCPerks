@@ -617,7 +617,6 @@ public class EffectListeners implements Listener {
 				for (Perk perk : plugin.getPerkHandler().getActivePerks()) {
 					String id = player.getUniqueId().toString();
 					boolean previousRecipient = perk.getEffectedPlayers().contains(id) || perk.modifiersSuspended(id);
-					if (perk.isOnlyGiveOnce() && !previousRecipient) continue;
 					boolean giveEffect = false;
 					if (perk.getPerkType().equals(PerkSystemType.ALL)) {
 						perk.addEffectedPlayer(player.getUniqueId().toString());
@@ -642,10 +641,10 @@ public class EffectListeners implements Listener {
 						continue;
 					}
 					perk.setModifiersSuspended(id, false);
-					if (!giveEffect || !perk.getEffectedPlayers().contains(id)) continue;
-
+					if (!perk.getEffectedPlayers().contains(id)) continue;
 					if (perk.isOnlyGiveOnce()) {
-						plugin.getEffectHandler().updateModifiers(perk, player, true);
+						if (!giveEffect) perk.resumePairedCommands(player, audienceAllowed);
+						if (perk.receivedActivation(id)) plugin.getEffectHandler().updateModifiers(perk, player, true);
 					} else {
 						perk.giveEffect(player);
 						BossBar bar = perk.getBossBar();
@@ -678,7 +677,6 @@ public class EffectListeners implements Listener {
 				for (Perk perk : plugin.getPerkHandler().getActivePerks()) {
 					String id = player.getUniqueId().toString();
 					boolean previousRecipient = perk.getEffectedPlayers().contains(id) || perk.modifiersSuspended(id);
-					if (perk.isOnlyGiveOnce() && !previousRecipient) continue;
 					boolean giveEffect = false;
 					if (perk.getPerkType().equals(PerkSystemType.ALL)) {
 						perk.addEffectedPlayer(player.getUniqueId().toString());
@@ -701,7 +699,7 @@ public class EffectListeners implements Listener {
 					if (!perk.getEffectedPlayers().contains(id)) continue;
 
 					if (perk.isOnlyGiveOnce()) {
-						plugin.getEffectHandler().updateModifiers(perk, player, true);
+						if (perk.receivedActivation(id)) plugin.getEffectHandler().updateModifiers(perk, player, true);
 					} else {
 						perk.giveEffect(player);
 						BossBar bar = perk.getBossBar();

@@ -68,15 +68,17 @@ class GrantModifiersTest {
 			Perk grant = new Perk("test").clone();
 			String offline = UUID.randomUUID().toString();
 			String online = UUID.randomUUID().toString();
-			grant.getEffectedPlayers().addAll(List.of(online, UUID.randomUUID().toString()));
+			String late = UUID.randomUUID().toString();
+			grant.getEffectedPlayers().addAll(List.of(online, late));
 			var restore = Perk.class.getDeclaredMethod("restoreRecipients", List.class);
 			restore.setAccessible(true);
 			restore.invoke(grant, List.of(offline, online, "invalid"));
-			assertEquals(List.of(online), grant.getEffectedPlayers());
+			assertEquals(List.of(online, late), grant.getEffectedPlayers());
+			assertFalse(grant.receivedActivation(late));
 			assertTrue(grant.modifiersSuspended(offline));
 			assertEquals(Set.of(offline, online), Set.copyOf(grant.restartRecipients()));
 			grant.setModifiersSuspended(offline, false);
-			assertEquals(List.of(online, offline), grant.getEffectedPlayers());
+			assertEquals(List.of(online, late, offline), grant.getEffectedPlayers());
 			when(data.getPerkType("town")).thenReturn(com.bencodez.mcperks.perk.PerkSystemType.TOWNY);
 			Perk town = new Perk("town").clone();
 			town.getEffectedPlayers().add(online);
@@ -135,8 +137,8 @@ class GrantModifiersTest {
 
 	@Test
 	void releasingOneGrantLeavesTheOtherAndForeignModifiersAlone() throws Exception {
-		var grants = new Registry();
 		MCPerksMain plugin = mock(MCPerksMain.class);
+		var grants = new Registry();
 		Config config = mock(Config.class);
 		when(plugin.getConfigFile()).thenReturn(config);
 		VersionHandle version = mock(VersionHandle.class);
@@ -149,7 +151,9 @@ class GrantModifiersTest {
 		AttributeModifier foreign = mock(AttributeModifier.class);
 		AttributeModifier legacy = mock(AttributeModifier.class);
 		when(target.getModifiers()).thenReturn(List.of(legacy, foreign), List.of(first, foreign));
-		when(version.isLegacyAttribute(legacy)).thenReturn(true);
+		when(version.isAttribute(plugin, legacy)).thenReturn(true);
+		when(version.isAttribute(plugin, first)).thenReturn(true);
+		when(version.isAttribute(plugin, second)).thenReturn(true);
 		when(version.getModifier(2, Operation.ADD_NUMBER)).thenReturn(first);
 		when(version.getModifier(5, Operation.ADD_NUMBER)).thenReturn(second);
 		Perk a = mock(Perk.class), b = mock(Perk.class);
@@ -157,7 +161,13 @@ class GrantModifiersTest {
 		when(b.getIncreasePercent(Effect.IncreaseLuck)).thenReturn(5.0);
 		grants.change("apply", plugin, player, a, Effect.IncreaseLuck);
 		grants.change("apply", plugin, player, b, Effect.IncreaseLuck);
-		when(target.getModifiers()).thenReturn(List.of(first, second, foreign));
+		AttributeModifier orphan = mock(AttributeModifier.class);
+		when(version.isAttribute(plugin, orphan)).thenReturn(true);
+		when(target.getModifiers()).thenReturn(List.of(first, second, foreign, orphan));
+		grants.reconcile(plugin, player);
+		verify(target).removeModifier(orphan);
+		verify(target, never()).removeModifier(first);
+		verify(target, never()).removeModifier(second);
 		grants.change("apply", plugin, player, b, Effect.IncreaseLuck);
 		var order = inOrder(target);
 		order.verify(target).removeModifier(legacy);
@@ -198,11 +208,38 @@ class GrantModifiersTest {
 		AttributeModifier active = mock(AttributeModifier.class);
 		AttributeModifier foreign = mock(AttributeModifier.class);
 		when(target.getModifiers()).thenReturn(List.of(old, active, foreign));
-		when(version.isLegacyAttribute(old)).thenReturn(true);
+		when(version.isAttribute(plugin, old)).thenReturn(true);
 		new com.bencodez.mcperks.perk.EffectHandler(plugin).reconcileModifiers(player);
 		verify(target).removeModifier(old);
 		verify(target, never()).removeModifier(active);
 		verify(target, never()).removeModifier(foreign);
+	}
+
+	@Test
+	void firstLoginAfterOptingBackInRestoresSuspendedPersonalEffects() {
+		MCPerksMain previous = MCPerksMain.plugin;
+		try (var config = mockStatic(ConfigPerks.class)) {
+			MCPerksMain plugin = mock(MCPerksMain.class, RETURNS_DEEP_STUBS);
+			MCPerksMain.plugin = plugin;
+			ConfigPerks data = mock(ConfigPerks.class);
+			config.when(ConfigPerks::getInstance).thenReturn(data);
+			when(data.getPerkDescription(anyString())).thenReturn("");
+			when(data.getPerkType("personal")).thenReturn(com.bencodez.mcperks.perk.PerkSystemType.PLAYER);
+			Perk grant = spy(new Perk("personal"));
+			var id = UUID.randomUUID();
+			grant.getEffectedPlayers().add(id.toString());
+			grant.setModifiersSuspended(id.toString(), true);
+			when(plugin.getPerkHandler().getActivePerks()).thenReturn(new java.util.concurrent.CopyOnWriteArrayList<>(List.of(grant)));
+			var event = mock(com.bencodez.advancedcore.listeners.AdvancedCoreLoginEvent.class);
+			Player player = mock(Player.class);
+			when(player.getUniqueId()).thenReturn(id);
+			when(event.getPlayer()).thenReturn(player);
+			new com.bencodez.mcperks.listeners.EffectListeners(plugin).onPlayerJoin(event);
+			assertEquals(List.of(id.toString()), grant.getEffectedPlayers());
+			verify(grant).giveEffect(player);
+		} finally {
+			MCPerksMain.plugin = previous;
+		}
 	}
 
 	@SuppressWarnings("unchecked")
@@ -226,6 +263,12 @@ class GrantModifiersTest {
 			var method = instance.getClass().getDeclaredMethod(action, MCPerksMain.class, Player.class, Perk.class, Effect.class);
 			method.setAccessible(true);
 			method.invoke(instance, plugin, player, grant, effect);
+		}
+
+		void reconcile(MCPerksMain plugin, Player player) throws Exception {
+			var method = instance.getClass().getDeclaredMethod("reconcile", MCPerksMain.class, Player.class);
+			method.setAccessible(true);
+			method.invoke(instance, plugin, player);
 		}
 
 		void disconnect(Player player) throws Exception {

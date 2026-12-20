@@ -199,11 +199,15 @@ public class PerkHandler {
 			}
 		}
 
-		if (timestamp != null && clone.isOnlyGiveOnce()) {
-			String path = "OfflinePerk." + user.getUUID() + "." + clone.getPerk() + ".Recipients";
-			var data = plugin.getMcperksServerData().getData();
-			if (data.isList(path)) clone.restoreRecipients(data.getStringList(path));
-			clone.deferOfflineCommands();
+		if (clone.isOnlyGiveOnce()) {
+			var original = clone.getEffectedPlayers();
+			if (timestamp != null) {
+				String path = "OfflinePerk." + user.getUUID() + "." + clone.getPerk() + ".Recipients";
+				var data = plugin.getMcperksServerData().getData();
+				if (data.isList(path)) original = new ArrayList<>(data.getStringList(path));
+			}
+			clone.restoreRecipients(original);
+			if (timestamp != null) clone.deferOfflineCommands();
 		}
 
 		// countdown effects
@@ -220,7 +224,7 @@ public class PerkHandler {
 						placeholders.put("countdown", "" + (clone.getTime() - time.intValue()));
 						HashMap<String, String> phs = new HashMap<String, String>();
 						phs.putAll(placeholders);
-						for (String uuid : clone.getEffectedPlayers()) {
+						for (String uuid : clone.dispatchRecipients()) {
 							AdvancedCoreUser user = plugin.getUserManager().getUser(UUID.fromString(uuid));
 							user.sendMessage(msg, phs);
 
