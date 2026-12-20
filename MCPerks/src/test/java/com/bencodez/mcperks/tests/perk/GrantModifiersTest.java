@@ -144,7 +144,7 @@ class GrantModifiersTest {
 		Player player = mock(Player.class);
 		when(player.getUniqueId()).thenReturn(UUID.randomUUID());
 		AttributeInstance target = mock(AttributeInstance.class);
-		when(player.getAttribute(any())).thenReturn(target);
+		when(version.getPlayerAttribute(player, "LUCK")).thenReturn(target);
 		AttributeModifier first = mock(AttributeModifier.class), second = mock(AttributeModifier.class);
 		AttributeModifier foreign = mock(AttributeModifier.class);
 		AttributeModifier legacy = mock(AttributeModifier.class);
@@ -192,10 +192,8 @@ class GrantModifiersTest {
 		VersionHandle version = mock(VersionHandle.class);
 		when(plugin.getVersionHandle()).thenReturn(version);
 		Player player = mock(Player.class);
-		var attribute = mock(org.bukkit.attribute.Attribute.class);
-		when(version.getAttribute("LUCK", "GENERIC_LUCK")).thenReturn(attribute);
 		AttributeInstance target = mock(AttributeInstance.class);
-		when(player.getAttribute(attribute)).thenReturn(target);
+		when(version.getPlayerAttribute(player, "LUCK")).thenReturn(target);
 		AttributeModifier old = mock(AttributeModifier.class);
 		AttributeModifier active = mock(AttributeModifier.class);
 		AttributeModifier foreign = mock(AttributeModifier.class);

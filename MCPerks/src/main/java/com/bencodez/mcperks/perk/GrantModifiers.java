@@ -48,9 +48,7 @@ final class GrantModifiers {
 		for (Effect effect : Effect.values()) {
 			String name = attributeName(effect);
 			if (name == null) continue;
-			var attribute = plugin.getVersionHandle().getAttribute(name, "GENERIC_" + name);
-			if (attribute == null) continue;
-			AttributeInstance target = player.getAttribute(attribute);
+			AttributeInstance target = plugin.getVersionHandle().getPlayerAttribute(player, name);
 			if (target != null) removeLegacy(plugin, target);
 		}
 	}
@@ -87,7 +85,7 @@ final class GrantModifiers {
 		}
 
 		String name = attributeName(effect);
-		AttributeInstance target = player.getAttribute(plugin.getVersionHandle().getAttribute(name, "GENERIC_" + name));
+		AttributeInstance target = plugin.getVersionHandle().getPlayerAttribute(player, name);
 		if (target == null) return;
 		if (existing != null) {
 			if (!target.getModifiers().contains(existing.modifier())) target.addModifier(existing.modifier());

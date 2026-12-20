@@ -1,9 +1,11 @@
 package com.bencodez.mcperks.version;
 
 import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.attribute.AttributeModifier.Operation;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
 import org.bukkit.event.entity.EntityDeathEvent;
 
 import com.bencodez.mcperks.MCPerksMain;
@@ -23,4 +25,9 @@ public interface VersionHandle {
 	public Entity getCausingEntity(EntityDeathEvent event);
 
 	public Attribute getAttribute(String... attributes);
+
+	default AttributeInstance getPlayerAttribute(Player player, String name) {
+		Attribute attribute = getAttribute(name, "GENERIC_" + name);
+		return attribute == null ? null : player.getAttribute(attribute);
+	}
 }
