@@ -66,45 +66,6 @@ public class Perk {
 	private final java.util.EnumMap<Effect, Double> modifiers = new java.util.EnumMap<>(Effect.class);
 	private final java.util.Set<String> temporaryPermissions = new java.util.LinkedHashSet<>();
 	private volatile boolean expired;
-	// Keep recipients for expiry cleanup even if they lose eligibility on reconnect.
-	private final java.util.Set<String> suspended = java.util.concurrent.ConcurrentHashMap.newKeySet();
-
-	public void setModifiersSuspended(String id, boolean suspend) {
-		if (suspend) {
-			if (effectedPlayers.contains(id)) {
-				suspended.add(id);
-				effectedPlayers.remove(id);
-			}
-		} else if (suspended.remove(id) && !effectedPlayers.contains(id)) {
-			effectedPlayers.add(id);
-		}
-	}
-
-	/** Only active recipients receive effects. Offline recipients must qualify again on join. */
-	public List<String> restartRecipients() {
-		Set<String> recipients = new HashSet<>(effectedPlayers);
-		recipients.addAll(suspended);
-		return new ArrayList<>(recipients);
-	}
-
-	void restoreRecipients(List<String> saved) {
-		Set<String> previous = new HashSet<>();
-		for (String id : saved) {
-			try {
-				previous.add(UUID.fromString(id).toString());
-			} catch (IllegalArgumentException invalid) {
-				// Ignore malformed entries without expanding the original audience.
-			}
-		}
-		effectedPlayers.retainAll(previous);
-		previous.removeAll(effectedPlayers);
-		suspended.addAll(previous);
-	}
-
-	public boolean modifiersSuspended(String id) {
-		return suspended.contains(id);
-	}
-
 	boolean expired() {
 		return expired;
 	}
@@ -569,6 +530,68 @@ public class Perk {
 
 	public BossBar getBossBar() {
 		return bossBar;
+	}
+
+	// Keep recipients for expiry cleanup even if they lose eligibility on reconnect.
+	private final java.util.Set<String> suspended = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+	public void setModifiersSuspended(String id, boolean suspend) {
+		if (suspend) {
+			if (effectedPlayers.contains(id)) {
+				suspended.add(id);
+				effectedPlayers.remove(id);
+			}
+		} else if (suspended.remove(id) && !effectedPlayers.contains(id)) {
+			effectedPlayers.add(id);
+		}
+	}
+
+	/** Only active recipients receive effects. Offline recipients must qualify again on join. */
+	public List<String> restartRecipients() {
+		Set<String> recipients = new HashSet<>(effectedPlayers);
+		recipients.addAll(suspended);
+		return new ArrayList<>(recipients);
+	}
+
+	void restoreRecipients(List<String> saved) {
+		Set<String> previous = new HashSet<>();
+		for (String id : saved) {
+			try {
+				previous.add(UUID.fromString(id).toString());
+			} catch (IllegalArgumentException invalid) {
+				// Ignore malformed entries without expanding the original audience.
+			}
+		}
+		effectedPlayers.retainAll(previous);
+		previous.removeAll(effectedPlayers);
+		// Towny and Factions supply their full membership during activation. Never
+		// restore former members merely because their UUID was saved before restart.
+		if (perkType == PerkSystemType.ALL || perkType == PerkSystemType.PERMISSION) {
+			suspended.addAll(previous);
+		}
+	}
+
+	public boolean modifiersSuspended(String id) {
+		return suspended.contains(id);
+	}
+
+	private final Set<String> pendingCommands = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+	void deferOfflineCommands() {
+		if (!effects.contains(Effect.Commands)) return;
+		for (String id : restartRecipients()) {
+			if (suspended.contains(id) || Bukkit.getPlayer(UUID.fromString(id)) == null) pendingCommands.add(id);
+		}
+	}
+
+	public void resumePairedCommands(Player player, boolean audienceAllowed) {
+		String id = player.getUniqueId().toString();
+		if (!pendingCommands.contains(id) || !isActive()) return;
+		if (perkType == PerkSystemType.PERMISSION && !audienceAllowed) return;
+		if (!effectedPlayers.contains(id) || plugin.getMcperksUserManager().getMCPerksUser(player).isIgnorePerkEffects()) return;
+		if (pendingCommands.remove(id)) {
+			Effect.Commands.runEffect(plugin, this, null, new ArrayList<>(List.of(id)));
+		}
 	}
 
 	public ArrayList<String> getCommands() {

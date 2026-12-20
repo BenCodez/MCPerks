@@ -64,6 +64,7 @@ class GrantModifiersTest {
 			ConfigPerks data = mock(ConfigPerks.class);
 			config.when(ConfigPerks::getInstance).thenReturn(data);
 			when(data.getPerkDescription(anyString())).thenReturn("");
+			when(data.getPerkType("test")).thenReturn(com.bencodez.mcperks.perk.PerkSystemType.ALL);
 			Perk grant = new Perk("test").clone();
 			String offline = UUID.randomUUID().toString();
 			String online = UUID.randomUUID().toString();
@@ -76,6 +77,12 @@ class GrantModifiersTest {
 			assertEquals(Set.of(offline, online), Set.copyOf(grant.restartRecipients()));
 			grant.setModifiersSuspended(offline, false);
 			assertEquals(List.of(online, offline), grant.getEffectedPlayers());
+			when(data.getPerkType("town")).thenReturn(com.bencodez.mcperks.perk.PerkSystemType.TOWNY);
+			Perk town = new Perk("town").clone();
+			town.getEffectedPlayers().add(online);
+			restore.invoke(town, List.of(online, offline));
+			assertEquals(List.of(online), town.restartRecipients());
+			assertFalse(town.modifiersSuspended(offline));
 		}
 	}
 

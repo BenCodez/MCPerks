@@ -623,7 +623,12 @@ public class EffectListeners implements Listener {
 							giveEffect = true;
 						}
 					}
-					if ((!giveEffect && perk.getPerkType() == PerkSystemType.PERMISSION)
+					boolean audienceAllowed = giveEffect;
+					if (perk.isOnlyGiveOnce()) perk.resumePairedCommands(player, audienceAllowed);
+					if (perk.getEffectedPlayers().contains(player.getUniqueId().toString())) {
+						giveEffect = true;
+					}
+					if ((!audienceAllowed && perk.getPerkType() == PerkSystemType.PERMISSION)
 							|| plugin.getMcperksUserManager().getMCPerksUser(player).isIgnorePerkEffects()) {
 						if (previousRecipient) {
 							perk.setModifiersSuspended(id, true);
@@ -632,7 +637,7 @@ public class EffectListeners implements Listener {
 						continue;
 					}
 					perk.setModifiersSuspended(id, false);
-					if (!perk.getEffectedPlayers().contains(id)) continue;
+					if (!giveEffect || !perk.getEffectedPlayers().contains(id)) continue;
 
 					if (perk.isOnlyGiveOnce()) {
 						plugin.getEffectHandler().updateModifiers(perk, player, true);
