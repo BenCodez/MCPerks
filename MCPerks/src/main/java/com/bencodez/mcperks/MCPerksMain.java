@@ -165,7 +165,7 @@ public class MCPerksMain extends AdvancedCorePlugin {
 		for (Perk perk : getPerkHandler().getActivePerks()) {
 			if (perk.isActive()) getMcperksServerData().saveOfflinePerk(perk);
 		}
-		getMcperksServerData().saveData();
+		if (!getPerkHandler().getActivePerks().isEmpty()) getMcperksServerData().saveData();
 		for (Perk perk : getPerkHandler().getActivePerks()) {
 			try {
 				perk.suspendForRestart();
