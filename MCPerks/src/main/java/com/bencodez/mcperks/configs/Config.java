@@ -40,12 +40,14 @@ public class Config extends YMLFile {
 
 		Set<Effect> suppressed = EnumSet.noneOf(Effect.class);
 		for (String name : getData().getStringList("PrecisionMode.Effects")) {
-			for (Effect effect : List.of(Effect.TreeHarvest, Effect.AutoPlant, Effect.Fortune, Effect.Farmer,
-					Effect.IncreaseMiningArea)) {
-				if (effect.name().equalsIgnoreCase(name.trim())) {
-					suppressed.add(effect);
-					break;
-				}
+			Effect effect = Effect.fromString(name.trim());
+			if (effect == null) continue;
+			switch (effect.name()) {
+			case "TreeHarvest", "AutoPlant", "Fortune", "Farmer", "IncreaseMiningArea", "VeinMining":
+				suppressed.add(effect);
+				break;
+			default:
+				break;
 			}
 		}
 		return suppressed;

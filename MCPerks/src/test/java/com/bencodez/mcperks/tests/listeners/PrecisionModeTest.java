@@ -47,6 +47,17 @@ class PrecisionModeTest {
     }
 
     @Test
+    void bundledGlobalSettingsSuppressNothing() throws Exception {
+        try (var stream = getClass().getResourceAsStream("/Config.yml")) {
+            org.junit.jupiter.api.Assertions.assertNotNull(stream);
+            settings.load(new java.io.InputStreamReader(stream, java.nio.charset.StandardCharsets.UTF_8));
+            assertEquals(List.of(), settings.get("PrecisionMode.Effects"));
+            assertTrue(config.getPrecisionSuppressedEffects(true).isEmpty());
+            assertTrue(config.getPrecisionSuppressedEffects(false).isEmpty());
+        }
+    }
+
+    @Test
     void unconfiguredAndMalformedSettingsLeaveEffectsAvailable() {
         assertTrue(config.getPrecisionSuppressedEffects(true).isEmpty());
         assertTrue(config.getPrecisionSuppressedEffects(false).isEmpty());
