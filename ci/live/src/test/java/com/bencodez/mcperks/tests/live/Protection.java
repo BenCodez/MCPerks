@@ -114,7 +114,7 @@ final class Protection implements Listener {
         probe.check(at(2, -2).getType() == Material.GOLD_ORE, "precision did not suppress chaining");
         player.setSneaking(false);
         // Player placement metadata must prevent chaining, unlike the unmarked
-        // ore just mined through the player connection.
+        // ore just mined with Player.breakBlock.
         var placed = at(1, -1);
         var previous = placed.getState();
         placed.setType(Material.COAL_ORE);

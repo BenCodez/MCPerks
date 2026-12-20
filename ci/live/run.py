@@ -2,6 +2,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import queue
+import re
 import shutil
 import subprocess
 import sys
@@ -46,8 +47,13 @@ generate-structures=false
 
 
 def boot(directory, scenario):
-    command = ["java", "-Xmx3G", "-XX:ActiveProcessorCount=2", "-Dlive.scenario=" + scenario,
-               "-jar", str(ROOT / "server.jar"), "nogui"]
+    spigot = (ROOT / "platform").read_text().strip() == "spigot"
+    # Match VotingPlugin's live Spigot launcher, including the runner's native CPU count.
+    options = ["-Xms512M", "-Xmx2G"] if spigot else ["-Xmx3G", "-XX:ActiveProcessorCount=2"]
+    command = ["java", *options, "-Dlive.scenario=" + scenario, "-jar", str(ROOT / "server.jar")]
+    if spigot:
+        command.append("--nojline")
+    command.append("nogui")
     lines = queue.Queue()
     controls = queue.Queue()
     interact = None
@@ -92,19 +98,30 @@ def boot(directory, scenario):
             if not passed:
                 raise TimeoutError(scenario)
         finally:
+            forced = False
             if server.poll() is None:
                 try:
                     server.stdin.write("stop\n")
                     server.stdin.flush()
-                    server.wait(timeout=60)
+                    server.wait(timeout=90)
                 except (BrokenPipeError, subprocess.TimeoutExpired):
                     server.kill()
                     server.wait()
+                    forced = True
             reader.join(timeout=10)
             pool.shutdown(wait=True)
+            if forced:
+                raise RuntimeError("Spigot or Paper did not stop cleanly")
+        if reader.is_alive():
+            raise RuntimeError("Incomplete server log")
         if server.returncode != 0:
             raise RuntimeError(f"Server exited {server.returncode}")
         log = (ROOT / (scenario + ".log")).read_text()
+        # Inspect shutdown output too, including warnings missed by severity-only checks.
+        log = re.sub(r"\x1b\[[0-9;]*m|§.", "", log)
+        error = re.search(r"[ /](?:ERROR|SEVERE)\]:\s*\[MCPerks\].*", log)
+        if error:
+            raise RuntimeError(error.group())
         for failure in ("Error occurred while disabling", "generated an exception", "Could not pass event",
                         "Deferred user-cache cleanup failed", "Failed to shut down", "Unable to restore perk",
                         "Unable to resolve owner for", "zip file closed"):
