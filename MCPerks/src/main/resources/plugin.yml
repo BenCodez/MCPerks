@@ -22,11 +22,6 @@ commands:
     description: Reload MCPerks configuration and perk definitions
   mcperkshelp:
     description: Show MCPerks command help
-  mcperksdiagnose:
-    description: Inspect perk configuration and active grants
-    # Read-only. Examples: /mcperksdiagnose Alex and /mcperksdiagnose Alex Miner
-    usage: /<command> <online player> [perk]
-    permission: MCPerks.Admin.Diagnose
 permissions:
   MCPerks.AllPerks:
     description: Open the perk menu and activate any loaded perk

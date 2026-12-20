@@ -82,7 +82,7 @@ class PerkDiagnosticsTest {
 
 	@Test
 	void checksTheSameSessionOnThePlayerOwnerBeforeInspecting() {
-		assertTrue(command.onCommand(sender, null, "mcperksdiagnose", new String[] {"Alex"}));
+		assertTrue(command.onCommand(sender, null, "mcperks", new String[] {"Alex"}));
 		verify(player, never()).getWorld();
 		verify(player, never()).hasPermission(anyString());
 		verifyNoInteractions(handler);
@@ -102,13 +102,43 @@ class PerkDiagnosticsTest {
 		when(admin.getUniqueId()).thenReturn(id);
 		when(server.getPlayer(id)).thenReturn(admin);
 		when(admin.hasPermission(PERMISSION)).thenReturn(true);
-		assertTrue(command.onCommand(admin, null, "mcperksdiagnose", new String[] {"Alex"}));
+		assertTrue(command.onCommand(admin, null, "mcperks", new String[] {"Alex"}));
 		scheduler.tasks.remove().run();
 		verify(admin, never()).sendMessage(anyString());
 		when(admin.hasPermission(PERMISSION)).thenReturn(false);
 		scheduler.tasks.remove().run();
 		verify(admin, org.mockito.Mockito.times(2)).hasPermission(PERMISSION);
 		verify(admin, never()).sendMessage(anyString());
+	}
+
+	@Test
+	void registeredFormsKeepExactPlayerNamesAndCheckPermissionFirst() {
+		var commands = new ArrayList<com.bencodez.advancedcore.api.command.CommandHandler>();
+		when(plugin.getCommands()).thenReturn(commands);
+		when(plugin.getOptions()).thenReturn(mock(com.bencodez.advancedcore.AdvancedCoreConfigOptions.class));
+		PerkDiagnostics.register(plugin);
+		org.junit.jupiter.api.Assertions.assertEquals(2, commands.size());
+		var summary = commands.get(0);
+		var detail = commands.get(1);
+		org.junit.jupiter.api.Assertions.assertArrayEquals(new String[] {"Diagnose", "(player)"}, summary.getArgs());
+		org.junit.jupiter.api.Assertions.assertArrayEquals(new String[] {"Diagnose", "(player)", "(perk)"}, detail.getArgs());
+		for (var handler : commands) {
+			org.junit.jupiter.api.Assertions.assertEquals(PERMISSION, handler.getPerm());
+			assertFalse(handler.runCommand(sender, new String[] {"diagnose"}));
+			assertFalse(handler.runCommand(sender, new String[] {"validate", "Alex"}));
+			assertFalse(handler.runCommand(sender, new String[] {"diagnose", "Alex", "Miner", "extra"}));
+		}
+		when(sender.hasPermission(PERMISSION)).thenReturn(false);
+		assertTrue(detail.runCommand(sender, new String[] {"diagnose", "Alex", "Miner"}));
+		verifyNoInteractions(server, player, handler);
+		when(sender.hasPermission(PERMISSION)).thenReturn(true);
+		assertTrue(summary.runCommand(sender, new String[] {"DIAGNOSE", "Al"}));
+		assertTrue(has("Player must be online"));
+		verify(server).getPlayerExact("Al");
+		when(handler.getUnloadedPerks()).thenReturn(Map.of("Broken", "invalid configuration"));
+		assertTrue(detail.runCommand(sender, new String[] {"diagnose", "Alex", "Broken"}));
+		while (!scheduler.tasks.isEmpty()) scheduler.tasks.remove().run();
+		assertTrue(has("Broken"));
 	}
 
 	@Test
@@ -318,7 +348,7 @@ class PerkDiagnosticsTest {
 	}
 
 	private void run(String... args) {
-		assertTrue(command.onCommand(sender, null, "mcperksdiagnose", args));
+		assertTrue(command.onCommand(sender, null, "mcperks", args));
 		while (!scheduler.tasks.isEmpty()) scheduler.tasks.remove().run();
 	}
 
