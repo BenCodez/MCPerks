@@ -732,6 +732,7 @@ public class CommandLoader {
 					}
 				});
 
+		PerkDiagnostics.register(plugin);
 		com.bencodez.mcperks.configs.ConfigValidation.register(plugin);
 
 		// load perk commands

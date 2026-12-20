@@ -13,6 +13,7 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import com.bencodez.advancedcore.api.command.CommandHandler;
 import com.bencodez.mcperks.MCPerksMain;
 import com.bencodez.mcperks.perk.Effect;
 import com.bencodez.mcperks.perk.Perk;
@@ -29,17 +30,39 @@ public final class PerkDiagnostics implements CommandExecutor {
 		this.plugin = plugin;
 	}
 
+	public static void register(MCPerksMain main) {
+		var diagnostics = new PerkDiagnostics(main);
+		for (String[] syntax : List.of(new String[] {"Diagnose", "(player)"},
+				new String[] {"Diagnose", "(player)", "(perk)"})) {
+			main.getCommands().add(new CommandHandler(main, syntax, PERMISSION, "Inspect player perks without making changes") {
+				@Override
+				public boolean runCommand(CommandSender sender, String[] args) {
+					// SimpleAPI normally expands partial player names before checking permission
+					// and dispatches asynchronously. Keep exact-session lookup and owner dispatch.
+					if (args.length != syntax.length || !syntax[0].equalsIgnoreCase(args[0])) return false;
+					execute(sender, args);
+					return true;
+				}
+
+				@Override
+				public void execute(CommandSender sender, String[] args) {
+					diagnostics.diagnose(sender, args[1], args.length == 3 ? args[2] : null);
+				}
+			});
+		}
+	}
+
 	@Override
 	public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+		if (args.length < 1 || args.length > 2) return false;
+		return diagnose(sender, args[0], args.length == 2 ? args[1] : null);
+	}
+
+	private boolean diagnose(CommandSender sender, String target, String perkName) {
 		if (!sender.hasPermission(PERMISSION)) {
 			sender.sendMessage("Permission denied.");
 			return true;
 		}
-		if (args.length < 1 || args.length > 2) {
-			return false;
-		}
-		String target = args[0];
-		String perkName = args.length == 2 ? args[1] : null;
 		Player player = plugin.getServer().getPlayerExact(target);
 		if (player == null) {
 			sender.sendMessage("Player must be online.");

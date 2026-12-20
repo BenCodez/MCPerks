@@ -16,6 +16,8 @@ class PluginDescriptorTest {
 			descriptor.load(new java.io.InputStreamReader(stream, java.nio.charset.StandardCharsets.UTF_8));
 		}
 		assertFalse(descriptor.contains("depend"));
+		assertFalse(descriptor.contains("commands.mcperksdiagnose"));
+		assertTrue(descriptor.getStringList("commands.mcperks.aliases").containsAll(java.util.List.of("mcp", "perks")));
 		assertTrue(descriptor.getStringList("softdepend").containsAll(java.util.List.of(
 				"VotingPlugin", "Vault", "RoseStacker", "PlaceholderAPI", "mcMMO", "Towny", "Factions")));
 		for (String node : java.util.List.of("Edit", "Reload", "Admin.Diagnose", "GUI", "Help", "AllPerks")) {
