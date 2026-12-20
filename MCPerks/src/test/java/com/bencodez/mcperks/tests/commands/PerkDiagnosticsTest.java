@@ -115,6 +115,7 @@ class PerkDiagnosticsTest {
 	void registeredFormsKeepExactPlayerNamesAndCheckPermissionFirst() {
 		var commands = new ArrayList<com.bencodez.advancedcore.api.command.CommandHandler>();
 		when(plugin.getCommands()).thenReturn(commands);
+		when(plugin.getOptions()).thenReturn(mock(com.bencodez.advancedcore.AdvancedCoreConfigOptions.class));
 		PerkDiagnostics.register(plugin);
 		org.junit.jupiter.api.Assertions.assertEquals(2, commands.size());
 		var summary = commands.get(0);
