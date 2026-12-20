@@ -419,15 +419,14 @@ public class Perk {
 		// Main.plugin.getEffectHandler().deactivate(this);
 		MCPerksMain.plugin
 				.debug("Perk '" + getPerk() + "' deactivated for " + ArrayUtils.makeStringList(getEffectedPlayers()));
+		ArrayList<String> cleanup = new ArrayList<>(restartRecipients());
 		for (Effect effect : getEffects()) {
-			effect.removeEffect(plugin, this, getEffectedPlayers());
+			// World changes can enable flight even for passive-only recipients.
+			effect.removeEffect(plugin, this, effect == Effect.Fly ? allRecipients() : cleanup);
 		}
 
-		if (restarting) {
-			if (getBossBar() != null) getBossBar().hide();
-			return;
-		}
-		notifyDeactivation(user);
+		if (!restarting) notifyDeactivation(user);
+		else if (getBossBar() != null) getBossBar().hide();
 	}
 
 	private void notifyDeactivation(MCPerksUser user) {
@@ -435,7 +434,7 @@ public class Perk {
 		// ArrayList<User> users = new ArrayList<User>();
 		boolean perkRewards = plugin.getRewardHandler().hasRewards(ConfigPerks.getInstance().getData(perk),
 				ConfigPerks.getInstance().getDeactivationEffect());
-		for (String uuid : getEffectedPlayers()) {
+		for (String uuid : dispatchRecipients()) {
 			MCPerksUser u = plugin.getMcperksUserManager().getMCPerksUser(UUID.fromString(uuid));
 			if (!msg.isEmpty()) {
 				u.sendMessage(msg);
@@ -530,8 +529,25 @@ public class Perk {
 		}
 	}
 
-	/** Only active recipients receive effects. Offline recipients must qualify again on join. */
+	// OnlyGiveOnce limits dispatch, not membership in the passive listener audience.
+	private Set<String> originalRecipients;
+
+	public boolean receivedActivation(String id) {
+		return originalRecipients == null || originalRecipients.contains(id);
+	}
+
+	ArrayList<String> dispatchRecipients() {
+		if (originalRecipients == null) return effectedPlayers;
+		ArrayList<String> recipients = new ArrayList<>(effectedPlayers);
+		recipients.retainAll(originalRecipients);
+		return recipients;
+	}
+
 	public List<String> restartRecipients() {
+		return originalRecipients == null ? allRecipients() : new ArrayList<>(originalRecipients);
+	}
+
+	private ArrayList<String> allRecipients() {
 		Set<String> recipients = new HashSet<>(effectedPlayers);
 		recipients.addAll(suspended);
 		return new ArrayList<>(recipients);
@@ -546,7 +562,11 @@ public class Perk {
 				// Ignore malformed entries without expanding the original audience.
 			}
 		}
-		effectedPlayers.retainAll(previous);
+		if (perkType != PerkSystemType.ALL && perkType != PerkSystemType.PERMISSION) {
+			previous.retainAll(effectedPlayers);
+			effectedPlayers.retainAll(previous);
+		}
+		originalRecipients = new HashSet<>(previous);
 		previous.removeAll(effectedPlayers);
 		// Towny and Factions supply their full membership during activation. Never
 		// restore former members merely because their UUID was saved before restart.

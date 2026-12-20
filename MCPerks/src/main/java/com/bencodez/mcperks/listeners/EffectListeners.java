@@ -606,9 +606,6 @@ public class EffectListeners implements Listener {
 		if (player != null) {
 			if (plugin.getPerkHandler().getActivePerks().size() != 0) {
 				for (Perk perk : plugin.getPerkHandler().getActivePerks()) {
-					String id = player.getUniqueId().toString();
-					boolean previousRecipient = perk.getEffectedPlayers().contains(id) || perk.modifiersSuspended(id);
-					if (perk.isOnlyGiveOnce() && !previousRecipient) continue;
 					boolean giveEffect = false;
 					if (perk.getPerkType().equals(PerkSystemType.ALL)) {
 						perk.addEffectedPlayer(player.getUniqueId().toString());
