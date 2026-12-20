@@ -44,6 +44,7 @@ class ConfigValidationTest {
 		inspect.setAccessible(true);
 		var issues = new java.util.ArrayList<String>();
 		var files = java.util.Map.of("Perks/Reward.yml", "Enabled: true\nActivationEffect: {}",
+				"Perks/Crop.yml", "Enabled: true\nEffects: [RightClickHarvest]\nWhitelistedTools: [HOES]",
 				"Config.yml", "CountDownTimes: ['10s', '3', 1]",
 				"Perks/Tools.yml", "Enabled: true\nEffects: ['ToolRepair:5s', 'RandomAllRepair:5000ms']");
 		inspect.invoke(null, files, issues, (java.util.function.Predicate<String>) name -> true);
