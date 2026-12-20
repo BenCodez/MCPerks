@@ -455,7 +455,15 @@ public class ConfigPerks {
 		}
 		ArrayList<Material> items = new ArrayList<Material>();
 		for (String str : list) {
-			items.add(Material.valueOf(str));
+			if ("HOES".equals(str)) {
+				// Resolve at load time without linking materials absent on older servers.
+				for (Material material : Material.values()) {
+					String name = material.name();
+					if (name.endsWith("_HOE") && !name.startsWith("LEGACY_")) items.add(material);
+				}
+			} else {
+				items.add(Material.valueOf(str));
+			}
 		}
 		return items;
 	}

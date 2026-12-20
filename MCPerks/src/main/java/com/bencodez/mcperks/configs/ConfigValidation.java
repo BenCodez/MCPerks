@@ -198,6 +198,7 @@ public final class ConfigValidation {
 				"SpecialDrops", "VeinMining.Materials", "VeinMining.Tools")) {
 			if (yaml.contains(key) && !yaml.isList(key)) problems.add(key + ": expected a list");
 			for (String material : yaml.getStringList(key)) {
+				if (key.equals("WhitelistedTools") && material.equals("HOES")) continue;
 				String lookup = key.startsWith("VeinMining.") ? material.toUpperCase(java.util.Locale.ROOT) : material;
 				if (Material.getMaterial(lookup) == null) problems.add(key + ": unknown material " + material);
 			}

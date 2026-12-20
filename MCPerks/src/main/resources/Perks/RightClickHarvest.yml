@@ -12,10 +12,9 @@ Name: 'Right Click Harvest'
 Description: 'Harvest and replant one mature crop for %TimeLasts% seconds.'
 Effects:
 - 'RightClickHarvest'
-# Add another tool on its own line, for example - DIAMOND_HOE.
-# To allow any held tool, replace the whole list with WhitelistedTools: []
-# The example limits harvesting to iron hoes. Add other hoes as needed.
-WhitelistedTools:
-- IRON_HOE
+# HOES accepts every hoe available on this server, including copper on newer versions.
+# To limit the tools, use WhitelistedTools: [IRON_HOE, DIAMOND_HOE]
+# An empty list allows any item or an empty hand.
+WhitelistedTools: [HOES]
 Item:
   Material: 'IRON_HOE'
