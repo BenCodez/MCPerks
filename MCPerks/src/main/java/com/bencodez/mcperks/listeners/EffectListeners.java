@@ -64,15 +64,19 @@ import com.bencodez.simpleapi.player.PlayerUtils;
 
 public class EffectListeners implements Listener {
 
+	private RightClickHarvest harvest;
 	private MCPerksMain plugin;
-	private final RightClickHarvest harvest;
 
 	public EffectListeners(MCPerksMain plugin) {
-		this(plugin, null);
+		this.plugin = plugin;
 	}
 
 	public EffectListeners(MCPerksMain plugin, RightClickHarvest harvest) {
-		this.plugin = plugin;
+		this(plugin);
+		attachHarvest(harvest);
+	}
+
+	public void attachHarvest(RightClickHarvest harvest) {
 		this.harvest = harvest;
 	}
 
@@ -269,11 +273,11 @@ public class EffectListeners implements Listener {
 	@SuppressWarnings("deprecation")
 	@EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
 	public void onBlockBreak(BlockBreakEvent event) {
-		if (harvest != null && harvest.handleBreak(event)) {
-			return;
-		}
 		Player player = event.getPlayer();
 		if (!event.isCancelled()) {
+			if (harvest != null && harvest.handleBreak(event)) {
+				return;
+			}
 			for (BlockBreakEvent e : plugin.getEffectHandler().getBlockBreakEvents()) {
 				if (e.equals(event)) {
 					plugin.getEffectHandler().getBlockBreakEvents().remove(event);

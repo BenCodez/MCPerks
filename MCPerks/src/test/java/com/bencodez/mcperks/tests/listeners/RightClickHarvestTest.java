@@ -406,7 +406,7 @@ class RightClickHarvestTest {
 
     @ParameterizedTest
     @CsvSource({"Farmer,allow", "Fortune,allow", "Farmer,breakDenied", "Fortune,dropDenied",
-            "Farmer,overflow", "Fortune,potato", "Farmer,potatoDenied",
+            "Farmer,dropDenied", "Fortune,breakDenied", "Farmer,overflow", "Fortune,potato", "Farmer,potatoDenied",
             "Farmer,pickupExpired", "Fortune,potatoSmeltExpired"})
     void automaticPickupPreservesHarvestBonusAndHonorsLateProtection(Effect effect, String outcome) {
         when(perk.hasEffect(effect)).thenReturn(true);
@@ -464,6 +464,7 @@ class RightClickHarvestTest {
             }
             BlockDropItemEvent drops = new BlockDropItemEvent(block, empty, player, List.of(nativeDrop));
             effects.onBlockDropItem(drops);
+            assertFalse(drops.isCancelled(), "pickup must wait for the final drop decision");
             if (outcome.endsWith("Denied")) drops.setCancelled(true);
             listener.onDrops(drops);
             when(block.isEmpty()).thenReturn(true);

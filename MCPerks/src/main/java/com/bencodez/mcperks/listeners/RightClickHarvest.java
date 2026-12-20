@@ -1,7 +1,7 @@
 package com.bencodez.mcperks.listeners;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -46,8 +46,8 @@ import com.bencodez.mcperks.scheduling.OwnerTasks;
 public final class RightClickHarvest implements Listener {
     private static final boolean NATIVE_BREAK = hasNativeBreak();
     private final MCPerksMain plugin;
-    private final Map<UUID, Harvest> pending = new HashMap<>();
-    private final Map<Block, Harvest> breaking = new HashMap<>();
+    private final Map<UUID, Harvest> pending = new ConcurrentHashMap<>();
+    private final Map<Block, Harvest> breaking = new ConcurrentHashMap<>();
 
     private record Bonus(Perk perk, Effect effect, IntUnaryOperator increase) {}
 
@@ -127,7 +127,7 @@ public final class RightClickHarvest implements Listener {
         if (seedSlot < 0) return;
         ItemStack seedBefore = inventory.getItem(seedSlot).clone();
         Harvest harvest = new Harvest(player, tool, crop.getMaterial());
-        pending.put(uuid, harvest);
+        if (pending.putIfAbsent(uuid, harvest) != null) return;
         Runnable retire = () -> pending.remove(uuid, harvest);
         OwnerTasks.later(plugin, player, () -> {
             try {
@@ -221,7 +221,10 @@ public final class RightClickHarvest implements Listener {
     // Crop-specific bonuses wait for confirmed native drops. AutoPlant and the
     // area miner would mutate the target before native harvest finishes.
     boolean handleBreak(BlockBreakEvent event) {
-        return handleBreak(event, Set.of());
+        if (!breaking.containsKey(event.getBlock())) return false;
+        var config = plugin.getConfigFile();
+        return handleBreak(event, config == null ? Set.of()
+                : config.getPrecisionSuppressedEffects(event.getPlayer().isSneaking()));
     }
 
     boolean handleBreak(BlockBreakEvent event, Set<Effect> suppressed) {
