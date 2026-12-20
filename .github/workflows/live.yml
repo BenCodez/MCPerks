@@ -14,8 +14,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        server: [paper]
-        version: ["26.4"]
+        server: [paper, spigot]
+        version: ["26.4", "1.21.11"]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -27,12 +27,12 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: BenCodez/AdvancedCore
-          ref: c100a1fdd46b698f08fa7e063ba0a1a747bc27c1
+          ref: b2846827a0016e701742b360360f50d199d9c384
           path: upstream
           persist-credentials: false
       - name: Package and compile external test plugin
         run: |
-          test "$(git -C upstream rev-parse HEAD)" = c100a1fdd46b698f08fa7e063ba0a1a747bc27c1
+          test "$(git -C upstream rev-parse HEAD)" = b2846827a0016e701742b360360f50d199d9c384
           echo '<project><modelVersion>4.0.0</modelVersion><groupId>ci</groupId><artifactId>validation</artifactId><version>1</version><packaging>pom</packaging><modules><module>upstream/AdvancedCore</module><module>MCPerks</module></modules></project>' > reactor.xml
           mvn -B -ntp -f reactor.xml -Dadvancedcore.version=3.8.2-SNAPSHOT -Ptests -DskipTests clean package
           unzip -tq upstream/AdvancedCore/target/AdvancedCore.jar
@@ -40,15 +40,51 @@ jobs:
       - name: Prepare isolated server
         id: prepare
         run: python3 ci/live/prepare.py ${{ matrix.server }} ${{ matrix.version }}
-      - name: Trace shutdown linkage
-        env:
-          JAVA_TOOL_OPTIONS: "-Xlog:class+load=info,exceptions=info:file=linkage.log:uptime,tags:filecount=2,filesize=64M"
+      - name: Exercise activation, reload and expiration
+        run: python3 ci/live/run.py smoke
+      - name: Verify stored grants and credit accounting across restarts
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: python3 ci/live/run.py restart
+      - name: Check native breaks and cancellable events with WorldGuard
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: python3 ci/live/run.py protection
+      - name: Repeat shutdown with a fresh player and world
         run: |
-          inspect() {
-            find "$RUNNER_TEMP/mcperks-live" -name 'linkage.log*' -exec awk '/bukkit.runtime.BukkitRuntimePlatform source:/{p=1} p && /mcperks/ && !/Lambda/ && /class,load|zip file|BootstrapMethodError/{print}' {} \;
-          }
-          trap inspect EXIT
-          result=0
-          python3 ci/live/run.py smoke || result=1
-          python3 ci/live/run.py restart || result=1
-          exit $result
+          mv "$RUNNER_TEMP/mcperks-live/smoke" "$RUNNER_TEMP/mcperks-live/first-smoke"
+          mv "$RUNNER_TEMP/mcperks-live/smoke.log" "$RUNNER_TEMP/mcperks-live/first-smoke.log"
+          python3 ci/live/run.py smoke
+      - name: Preserve diagnostics
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: logs-${{ matrix.server }}-${{ matrix.version }}
+          path: ${{ runner.temp }}/mcperks-live/*.log
+          retention-days: 5
+          if-no-files-found: ignore
+
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: BenCodez/AdvancedCore
+          ref: b2846827a0016e701742b360360f50d199d9c384
+          fetch-depth: 10
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Prove both isolated classloader tests fail on master and pass on the candidate
+        run: |
+          git restore --source=c100a1fdd46b698f08fa7e063ba0a1a747bc27c1 -- AdvancedCore/src/main
+          if mvn -B -ntp -f AdvancedCore/pom.xml -Dtest=ShutdownClassLoadingTest clean test; then
+            echo "Baseline unexpectedly passed"
+            exit 1
+          fi
+          grep -F 'NoClassDefFoundError' AdvancedCore/target/surefire-reports/*ShutdownClassLoadingTest.txt | grep 'ReservedOverflow'
+          grep -F 'NoClassDefFoundError' AdvancedCore/target/surefire-reports/*ShutdownClassLoadingTest.txt | grep 'DurableFiles'
+          git restore -- AdvancedCore/src/main
+          git diff --exit-code
+          mvn -B -ntp -f AdvancedCore/pom.xml -Dtest=ShutdownClassLoadingTest,SpigotShutdownStorageWorkerTest,FullInventoryFinalPublicationTest,ShutdownProcessPersistenceTest clean test
