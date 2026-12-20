@@ -732,6 +732,8 @@ public class CommandLoader {
 					}
 				});
 
+		com.bencodez.mcperks.configs.ConfigValidation.register(plugin);
+
 		// load perk commands
 		for (Perk perk : plugin.getPerkHandler().getLoadedPerks().values()) {
 			CommandHandler cmdHandle = new CommandHandler(plugin, new String[] { perk.getPerk() },
