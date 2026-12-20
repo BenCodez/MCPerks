@@ -20,6 +20,7 @@ commands:
     description: MCPerks commands
   mcperksdiagnose:
     description: Inspect perk configuration and active grants
+    # Read-only. Examples: /mcperksdiagnose Alex and /mcperksdiagnose Alex Miner
     usage: /<command> <online player> [perk]
     permission: MCPerks.Admin.Diagnose
 permissions:
