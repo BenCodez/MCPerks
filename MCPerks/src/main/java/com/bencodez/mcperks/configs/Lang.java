@@ -95,7 +95,7 @@ public class Lang {
 	}
 	
 	public String getDisabledWorlds() {
-		return getData().getString("DisabledWorlds", "Perk is disabled");
+		return getData().getString("DisabledWorlds", "This perk is disabled in your current world.");
 	}
 
 	/**
@@ -122,7 +122,7 @@ public class Lang {
 
 	@Deprecated
 	public String getPerkActivated() {
-		return getData().getString("PerkActivated", "&6&l%Player% &3&lenacted %Perk% for the entire server!");
+		return getData().getString("PerkActivated", "&6%Player% &3activated %Perk%!");
 	}
 
 	@Deprecated
@@ -132,12 +132,12 @@ public class Lang {
 
 	@Deprecated
 	public String getPerkAddedToQue() {
-		return getData().getString("PerkAddedToQue", "&cPerk has been added to queue");
+		return getData().getString("PerkAddedToQueue", getData().getString("PerkAddedToQue", "&cPerk has been added to queue"));
 	}
 
 	@Deprecated
 	public String getPerkAlreayActive() {
-		return getData().getString("PerkAlreayActive", "&cPerk already active");
+		return getData().getString("PerkAlreadyActive", getData().getString("PerkAlreayActive", "&cPerk already active"));
 	}
 
 	@Deprecated
@@ -147,12 +147,12 @@ public class Lang {
 
 	@Deprecated
 	public String getPerkInCoolDown() {
-		return getData().getString("PerkInCoolDown", "&cCooldown still in affect");
+		return getData().getString("PerkInCoolDown", "&cThis perk is still on cooldown.");
 	}
 
 	@Deprecated
 	public String getPerkLimitReached() {
-		return getData().getString("PerkLimitReached", "&cPerk limited reached");
+		return getData().getString("PerkLimitReached", "&cYou have reached the activation limit for this perk.");
 	}
 
 	/**
