@@ -1,8 +1,9 @@
 # Add health points for the duration of the perk. Two points equal one heart.
 # IncreaseMaxHealth:10 adds five hearts of capacity.
-# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
+# Seconds before the same player can activate it again. 86400 = 24 hours.
 CoolDown: 86400
+# How long the perk stays active, in seconds. Use 300 for five minutes.
 TimeLasts: 60
 Name: 'Increase max health'
 Description: 'Increase max health'

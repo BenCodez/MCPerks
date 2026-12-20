@@ -1,11 +1,14 @@
 # Apply bone meal to nearby plants as the player moves.
-# The number after BoneMealAura controls the search radius in blocks.
-# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
+# The search extends five blocks in each direction as the player moves.
 Enabled: true
+# How long the perk stays active, in seconds. Use 300 for five minutes.
 TimeLasts: 60
+# Seconds before the same player can activate it again. 86400 = 24 hours.
 CoolDown: 86400
 Name: 'Bonemeal Aura'
 Description: 'Cast a bonemeal aura effect around you'
+# BoneMealAura:5 gives each immature crop a 5 in 100 chance to grow one stage per check.
+# Grass with space above it gets a 5 in 500 chance to grow a flower.
 Effects:
 - 'BoneMealAura:5'
 Item:

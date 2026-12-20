@@ -1,9 +1,10 @@
 # Mine a wider area around the selected block. A radius of 1 gives a 3 by 3 area.
 # Use WhitelistedTools to limit tools and the block lists to limit target materials.
 # Add IncreaseMiningArea to PrecisionMode.Effects to suppress it under the configured sneak condition.
-# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
+# How long the perk stays active, in seconds. Use 300 for five minutes.
 TimeLasts: 60
+# Seconds before the same player can activate it again. 86400 = 24 hours.
 CoolDown: 86400
 Name: '3x3 Mining'
 Description: 'Increase mining area'
@@ -11,8 +12,11 @@ Effects:
 - 'IncreaseMiningArea:1'
 Item:
   Material: 'DIAMOND_PICKAXE'
+# Leave [] to allow any tool, or use [IRON_PICKAXE, DIAMOND_PICKAXE].
 WhitelistedTools: []
+# To limit the starting block, list materials here, for example [STONE, ANDESITE].
 WhitelistedBlocks: []
+# A block on this list is excluded even if it also appears above.
 BlacklistedBlocks: []
 # Require this exact enchantment level on the tool.
 # RequiredEnchants:

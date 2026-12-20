@@ -1,12 +1,14 @@
-# Use the flight toggle in midair to perform a second jump.
-# Test alongside any other plugin that changes player flight.
-# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
+# Double-tap jump in midair to launch forward in the direction you face.
+# The jump is skipped while the Fly perk is active or in creative or spectator mode.
 Enabled: true
+# How long the perk stays active, in seconds. Use 300 for five minutes.
 TimeLasts: 60
 PercentIncrease: 100
+# Seconds before the same player can activate it again. 86400 = 24 hours.
 CoolDown: 86400
 Name: 'Double Jump'
 Description: 'Allows Double Jump'
+# The jump uses a fixed velocity. PercentIncrease does not adjust jump height.
 Effects:
 - DoubleJump
 Item:

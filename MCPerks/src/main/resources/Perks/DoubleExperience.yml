@@ -1,11 +1,13 @@
 # Scale the experience dropped by mobs. The number is a percentage of normal XP.
 # Use 200 for twice the normal amount or 150 for one and a half times.
-# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
+# How long the perk stays active, in seconds. Use 300 for five minutes.
 TimeLasts: 60
+# Seconds before the same player can activate it again. 86400 = 24 hours.
 CoolDown: 86400
 Name: 'Double Experience'
 Description: 'Double the experience that drop from mobs.'
+# Change the existing entry to DoubleExperience:150 for 15 XP from a 10 XP drop.
 Effects:
 - 'DoubleExperience:200'
 Item:

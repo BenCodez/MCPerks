@@ -1,10 +1,12 @@
 # Prevent durability loss while active. Existing damage stays on the item.
-# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
+# How long the perk stays active, in seconds. Use 300 for five minutes.
 TimeLasts: 60
+# Seconds before the same player can activate it again. 86400 = 24 hours.
 CoolDown: 86400
 Name: 'Disable item durability lost'
 Description: 'Disable items losing durability for a short time'
+# For gradual repairs instead, see ToolRepair.yml.
 Effects:
 - NoItemDamage
 Item:

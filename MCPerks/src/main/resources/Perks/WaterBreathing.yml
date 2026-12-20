@@ -1,10 +1,12 @@
 # Prevent drowning damage while active. The air meter can still decrease.
-# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
+# How long the perk stays active, in seconds. Use 300 for five minutes.
 TimeLasts: 60
+# Seconds before the same player can activate it again. 86400 = 24 hours.
 CoolDown: 86400
 Name: 'Water Breathing Effect'
 Description: 'Give yourself water breathing for %TimeLasts% seconds.'
+# To cover a five-minute dive, change TimeLasts to 300.
 Effects:
 - WaterBreathing
 Item:

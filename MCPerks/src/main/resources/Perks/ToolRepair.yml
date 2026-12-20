@@ -1,11 +1,13 @@
-# Repair tools over time while the perk is active.
+# Restore one durability point per attempt to each damaged pickaxe, axe, shovel, hoe or sword.
 # The interval is in milliseconds. A value of 1000 means one attempt per second.
-# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
+# Seconds before the same player can activate it again. 86400 = 24 hours.
 CoolDown: 86400
+# How long the perk stays active, in seconds. Use 300 for five minutes.
 TimeLasts: 60
 Name: 'ToolRepair'
 Description: 'Slowly repair tools in inventory'
+# Use ToolRepair:2000 to repair every two seconds.
 Effects:
 - 'ToolRepair:1000'
 Item:

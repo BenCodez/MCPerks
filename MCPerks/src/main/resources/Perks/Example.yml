@@ -3,9 +3,11 @@
 # and reward below before activating your copy.
 Enabled: true
 
+# Enabled makes a named copy available. Players still need permission to activate it.
 # Each player may activate the perk three times, with a 24-hour cooldown.
 Limit: 3
 CoolDown: 86400
+# To make everyone wait after any player uses the perk, uncomment the next line.
 # GlobalCoolDown: 86400
 
 # Name and Description appear in the perk menu.

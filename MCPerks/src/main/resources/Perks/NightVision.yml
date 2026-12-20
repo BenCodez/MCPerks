@@ -1,7 +1,7 @@
 # Apply night vision. Duration is in seconds.
 # Use Duration to change how long the potion lasts.
-# CoolDown is in seconds. 86400 seconds is one day.
 Enabled: true
+# Seconds before the same player can activate it again. 86400 = 24 hours.
 CoolDown: 86400
 Name: 'Night Vision'
 Description: 'See in the dark.'
@@ -9,7 +9,9 @@ Effects:
 - Potions
 Potions:
   NIGHT_VISION:
+    # Seconds of potion effect per activation. Use 120 for two minutes.
     Duration: 60
+    # Potion levels start at zero. Use 0 for level I or 1 for level II.
     Amplifier: 2
 Item:
   Material: 'BEACON'

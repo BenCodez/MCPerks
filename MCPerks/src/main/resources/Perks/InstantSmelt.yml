@@ -1,11 +1,13 @@
 # Use furnace recipes to smelt eligible block drops automatically.
 # Try mining iron ore to check the result with your server's recipes.
-# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
+# How long the perk stays active, in seconds. Use 300 for five minutes.
 TimeLasts: 60
+# Seconds before the same player can activate it again. 86400 = 24 hours.
 CoolDown: 86400
 Name: 'Automaticlly smelt items'
 Description: 'Smelt blocks as you break them'
+# The result uses the furnace recipe for the dropped item.
 Effects:
 - 'InstantSmelt'
 Item:

@@ -1,14 +1,17 @@
 # Add extra drops only for materials in Blocks. Use Bukkit material names.
 # Fortune:100 adds 100 percent. List deepslate variants separately if desired.
 # Add Fortune to PrecisionMode.Effects to suppress it under the configured sneak condition.
-# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
+# How long the perk stays active, in seconds. Use 300 for five minutes.
 TimeLasts: 60
+# Seconds before the same player can activate it again. 86400 = 24 hours.
 CoolDown: 86400
 Name: 'Fortune Effect'
 Description: 'Give yourself fortune for %TimeLasts% seconds.'
+# For example, Fortune:50 adds one extra item to a drop of two.
 Effects:
 - 'Fortune:100'
+# Add - DEEPSLATE_DIAMOND_ORE on its own line for deep diamond veins.
 Blocks:
 - IRON_ORE
 - DIAMOND_ORE

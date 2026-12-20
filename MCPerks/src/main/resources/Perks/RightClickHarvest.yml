@@ -1,14 +1,19 @@
 # Right-click mature wheat, carrots, potatoes, beetroot or nether wart in survival.
 # Use a main-hand tool from WhitelistedTools and keep a plain planting item in storage.
 # Replanting checks placement protection. For break-based harvesting, see AutoPlant.yml.
-# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
+# On existing installs, copy this file into plugins/MCPerks/Perks/ if missing.
+# Restart to register the direct perk command, then grant the perk.
 Enabled: true
+# How long the perk stays active, in seconds. Use 300 for five minutes.
 TimeLasts: 60
+# Seconds before the same player can activate it again. 86400 = 24 hours.
 CoolDown: 86400
 Name: 'Right Click Harvest'
 Description: 'Harvest and replant one mature crop for %TimeLasts% seconds.'
 Effects:
 - 'RightClickHarvest'
+# Add another tool on its own line, for example - DIAMOND_HOE.
+# To allow any held tool, replace the whole list with WhitelistedTools: []
 WhitelistedTools:
 - IRON_HOE
 Item:

@@ -1,11 +1,13 @@
 # Grant a temporary permission for TimeLasts seconds.
 # Replace MCPerks.test with the permission node you want to grant.
-# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
+# Seconds before the same player can activate it again. 86400 = 24 hours.
 CoolDown: 86400
+# How long the perk stays active, in seconds. Use 300 for five minutes.
 TimeLasts: 60
 Name: 'Temp Permission'
 Description: 'Gives a temporary permission'
+# Example for a temporary permission node: TempPermission:example.use
 Effects:
 - TempPermission:MCPerks.test
 Item:

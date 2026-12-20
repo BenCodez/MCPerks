@@ -1,11 +1,13 @@
 # Modify the movement speed attribute while active. MoveSpeed uses a scalar.
 # The potion settings under Item describe the menu icon. See Speed.yml for a potion effect.
-# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
+# Seconds before the same player can activate it again. 86400 = 24 hours.
 CoolDown: 86400
+# How long the perk stays active, in seconds. Use 300 for five minutes.
 TimeLasts: 60
 Name: 'Movement speed increase'
 Description: 'Increase movement speed'
+# MoveSpeed:2 adds twice the base speed. Use MoveSpeed:0.25 for a 25 percent boost.
 Effects:
 - 'MoveSpeed:2'
 Item:

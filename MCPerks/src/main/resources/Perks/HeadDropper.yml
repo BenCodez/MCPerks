@@ -1,11 +1,13 @@
 # The number after HeadDropper sets the percentage chance of a head drop.
 # BlackListedMobs excludes entity types even when the chance succeeds.
-# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
+# How long the perk stays active, in seconds. Use 300 for five minutes.
 TimeLasts: 60
+# Seconds before the same player can activate it again. 86400 = 24 hours.
 CoolDown: 86400
 Name: 'Head Dropper'
 Description: 'Give a chance for heads to drop for %TimeLasts% seconds.'
+# Change HeadDropper:50 to HeadDropper:10 for a 10 percent chance.
 Effects:
 - 'HeadDropper:50'
 BlackListedMobs:
