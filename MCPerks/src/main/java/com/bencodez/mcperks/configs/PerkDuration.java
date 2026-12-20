@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 
 import com.bencodez.simpleapi.time.ParsedDuration;
 
-final class PerkDuration {
+public final class PerkDuration {
 	// SimpleAPI falls back to leading digits for malformed input. Require complete
 	// units here so a typo cannot silently turn a long cooldown into seconds.
 	private static final Pattern PART = Pattern.compile(
@@ -17,7 +17,7 @@ final class PerkDuration {
 	private PerkDuration() {
 	}
 
-	static int seconds(Object value) {
+	public static int seconds(Object value) {
 		if (value instanceof BigInteger integer) {
 			return integer.intValueExact();
 		}
@@ -47,5 +47,32 @@ final class PerkDuration {
 			throw new IllegalArgumentException(raw);
 		}
 		return total;
+	}
+
+	/** Old numeric hide delays are ticks in AdvancedCore. */
+	public static int hideTicks(Object raw) {
+		if (raw == null) return -1;
+		if (raw instanceof Number || raw.toString().trim().matches("[+-]?[0-9]+")) return seconds(raw);
+		return Math.multiplyExact(seconds(raw), 20);
+	}
+
+	/** Old numeric repair intervals are milliseconds, unlike perk lifetimes. */
+	public static long repairMillis(String raw) {
+		String value = raw.trim();
+		long millis;
+		if (value.matches("[0-9]+(?:[.][0-9]+)?")) {
+			millis = new java.math.BigDecimal(value).toBigInteger().longValueExact();
+		} else if (value.matches("(?i)[0-9]+ms")) {
+			millis = Long.parseLong(value.substring(0, value.length() - 2));
+		} else {
+			millis = TimeUnit.SECONDS.toMillis(seconds(value));
+		}
+		if (millis <= 0 || millis > Long.MAX_VALUE / 2) throw new IllegalArgumentException(raw);
+		return millis;
+	}
+
+	public static String display(long millis) {
+		if (millis <= 0) return "0s";
+		return ParsedDuration.formatDuration(Math.max(1000, millis));
 	}
 }

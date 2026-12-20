@@ -78,7 +78,12 @@ public class Config extends YMLFile {
 	}
 
 	public int getBossBarHideInDelay() {
-		return getData().getInt("BossBar.HideInDelay", -1);
+		try {
+			return PerkDuration.hideTicks(getData().get("BossBar.HideInDelay"));
+		} catch (IllegalArgumentException | ArithmeticException invalid) {
+			plugin.getLogger().warning("Invalid BossBar.HideInDelay. Using no automatic hide delay.");
+			return -1;
+		}
 	}
 
 	public String getCountDownEffectPath() {

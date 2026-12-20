@@ -31,7 +31,6 @@ import java.util.zip.ZipInputStream;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
-import com.bencodez.advancedcore.AdvancedCorePlugin;
 import com.bencodez.advancedcore.api.messages.PlaceholderUtils;
 import com.bencodez.advancedcore.api.misc.effects.BossBar;
 import com.bencodez.advancedcore.api.rewards.RewardBuilder;
@@ -40,11 +39,11 @@ import com.bencodez.advancedcore.api.user.UserDataFetchMode;
 import com.bencodez.advancedcore.logger.Logger;
 import com.bencodez.mcperks.MCPerksMain;
 import com.bencodez.mcperks.configs.ConfigPerks;
+import com.bencodez.mcperks.configs.PerkDuration;
 import com.bencodez.mcperks.configs.Lang;
 import com.bencodez.mcperks.effects.RepairEffect;
 import com.bencodez.mcperks.userapi.MCPerksUser;
 import com.bencodez.simpleapi.array.ArrayUtils;
-import com.bencodez.simpleapi.messages.MessageAPI;
 import com.massivecraft.factions.entity.MPlayer;
 import com.palmergames.bukkit.towny.Towny;
 import com.palmergames.bukkit.towny.object.Resident;
@@ -80,6 +79,30 @@ public class PerkHandler {
 
 	private Logger activationLog;
 
+	private String barTitle(Perk grant, long remaining) {
+		HashMap<String, String> values = new HashMap<>();
+		values.put("perk", grant.getName());
+		values.put("seconds", Long.toString(remaining));
+		values.put("minutes", Long.toString(remaining / 60));
+		values.put("hours", Long.toString(remaining / 3600));
+		return PlaceholderUtils.replacePlaceHolder(plugin.getConfigFile().getBossBarMessage(), values);
+	}
+
+	// Keep only one pending update per grant, even for multi-day perks.
+	private void scheduleBarUpdate(Perk grant, BossBar bar, int length) {
+		plugin.getBukkitScheduler().runTaskLater(plugin, () -> {
+			if (!plugin.isEnabled() || !grant.isActive() || grant.getBossBar() != bar) return;
+			long remaining = grant.getActiveDeadline() - System.currentTimeMillis();
+			if (remaining <= 0) {
+				bar.hide();
+				return;
+			}
+			bar.setTitle(barTitle(grant, (remaining + 999) / 1000));
+			bar.setProgress(Math.min(1.0, remaining / (length * 1000.0)));
+			scheduleBarUpdate(grant, bar, length);
+		}, 1, java.util.concurrent.TimeUnit.SECONDS);
+	}
+
 	public PerkHandler(MCPerksMain plugin) {
 		this.plugin = plugin;
 		if (plugin.getConfigFile().getLoadDefaultPerks()) {
@@ -100,16 +123,20 @@ public class PerkHandler {
 		final Perk clone = perk.clone();
 		clone.setActivater(user);
 		clone.getEffectedPlayers().clear();
+		// A positive length supplied by an admin belongs to this grant only.
+		if (length > 0) clone.setTime(length);
 		ArrayList<Integer> times = new ArrayList<Integer>();
-		if (perk.getTime() > 0) {
-			for (String str : ConfigPerks.getInstance().getCountDownTimes(perk.getPerk())) {
-				if (MessageAPI.isInt(str)) {
-					int num = Integer.parseInt(str);
-					if (num > 0) {
-						times.add(length - num);
+		if (clone.getTime() > 0) {
+			for (Object raw : ConfigPerks.getInstance().getCountDownTimes(perk.getPerk())) {
+				if (raw == null) continue;
+				try {
+					int remaining = PerkDuration.seconds(raw);
+					if (remaining > 0 && remaining < length && !times.contains(length - remaining)) {
+						times.add(length - remaining);
 					}
+				} catch (IllegalArgumentException | ArithmeticException invalid) {
+					plugin.getLogger().warning(perk.getPerk() + ": invalid CountDownTimes entry " + raw);
 				}
-
 			}
 		}
 		HashMap<String, String> placeholders = new HashMap<String, String>();
@@ -168,12 +195,8 @@ public class PerkHandler {
 		}
 
 		// countdown effects
-		if (perk.getTime() > 0) {
-			for (Integer time1 : times) {
-				if (time1 < 0) {
-					time1 = time1 * -1;
-				}
-				final Integer time = time1;
+		if (clone.getTime() > 0) {
+			for (Integer time : times) {
 				timer.schedule(new TimerTask() {
 
 					@Override
@@ -375,10 +398,7 @@ public class PerkHandler {
 		}
 
 		if (plugin.getConfigFile().getBossBarEnabled() && clone.isTimed() && !clone.isLastForever()) {
-			final BossBar bossBar = new BossBar(
-					PlaceholderUtils.replacePlaceHolder(PlaceholderUtils
-							.replacePlaceHolder(plugin.getConfigFile().getBossBarMessage(), "perk", clone.getName()),
-							"seconds", "" + (length)),
+			final BossBar bossBar = new BossBar(barTitle(clone, length),
 					plugin.getConfigFile().getBossBarColor(), plugin.getConfigFile().getBossBarStyle(), 1);
 			clone.setBossBar(bossBar);
 
@@ -389,50 +409,7 @@ public class PerkHandler {
 				}
 			}
 
-			long delay = 0;
-			for (int i = 0; i <= length; i++) {
-				final int time = i + 1;
-				delay += 1000;
-				timer.schedule(new TimerTask() {
-
-					@Override
-					public void run() {
-						if (!clone.isActive()) {
-							cancel();
-							return;
-						}
-						try {
-							// set bossbar text
-							HashMap<String, String> placeholders = new HashMap<String, String>();
-							placeholders.put("perk", clone.getName());
-							placeholders.put("seconds", "" + (length - time));
-							int minutes = (length - time) / 60;
-							placeholders.put("minutes", "" + minutes);
-							int hours = minutes / 24;
-							placeholders.put("hours", "" + hours);
-							bossBar.setTitle(PlaceholderUtils
-									.replacePlaceHolder(plugin.getConfigFile().getBossBarMessage(), placeholders));
-
-							// process time for progress bar
-							double time1 = time;
-							double perkTime = length;
-							double prog = 1.0 - time1 / perkTime;
-							if (prog < 0) {
-								prog = 0;
-							}
-							if (prog > 1) {
-								prog = 1;
-							}
-							bossBar.setProgress(prog);
-
-							bossBar.setVisible(true);
-						} catch (NullPointerException e) {
-							AdvancedCorePlugin.getInstance().debug(e);
-							plugin.debug("Failed to update bossbar, turn debug on to see stacktrace");
-						}
-					}
-				}, delay);
-			}
+			scheduleBarUpdate(clone, bossBar, Math.max(1, length));
 		}
 
 		clone.announcePerk(user.getPlayerName(), length);
@@ -546,7 +523,7 @@ public class PerkHandler {
 					for (Effect e : perk.getEffects()) {
 						if (e.equals(effect)) {
 							if (perk.isNotInDisabledWorld(world)) {
-								return e.getModifier();
+								return perk.getIncreasePercent(e);
 							}
 						}
 					}
