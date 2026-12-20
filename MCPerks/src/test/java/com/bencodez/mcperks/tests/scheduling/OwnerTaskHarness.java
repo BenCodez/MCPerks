@@ -37,6 +37,17 @@ public final class OwnerTaskHarness {
         // select Folia; real Spigot/Paper code is exercised by BundledOwnerTaskHarness.
         when(player.isValid()).thenReturn(true);
         FoliaLib folia = mock(FoliaLib.class); when(folia.isFolia()).thenReturn(foliaPlatform); when(scheduler.getFoliaLib()).thenReturn(folia); when(folia.getImpl()).thenAnswer(ignored -> implementation); when(plugin.getBukkitScheduler()).thenReturn(scheduler);
+        registerOwner(player);
+        when(implementation.runAtEntityLater(eq(player), any(Runnable.class), any(Runnable.class), anyLong())).thenAnswer(invocation -> {
+            timers.add(invocation.getArgument(1)); retired.add(invocation.getArgument(2)); return mock(WrappedTask.class);
+        });
+        when(implementation.runLater(any(Runnable.class), anyLong())).thenAnswer(invocation -> {
+            timers.add(invocation.getArgument(0)); return mock(WrappedTask.class);
+        });
+    }
+
+    /** Also queue callbacks for commands that reply to a different player. */
+    public void registerOwner(Player player) {
         when(implementation.runAtEntityWithFallback(eq(player), any(), any())).thenAnswer(invocation -> {
             Consumer<WrappedTask> action = invocation.getArgument(1); Runnable fallback = invocation.getArgument(2);
             CompletableFuture<EntityTaskResult> result = new CompletableFuture<>();
@@ -44,12 +55,6 @@ public final class OwnerTaskHarness {
             Runnable drop = () -> { fallback.run(); result.complete(EntityTaskResult.ENTITY_RETIRED); };
             retirement.put(task, drop); tasks.add(task); retired.add(drop);
             return result;
-        });
-        when(implementation.runAtEntityLater(eq(player), any(Runnable.class), any(Runnable.class), anyLong())).thenAnswer(invocation -> {
-            timers.add(invocation.getArgument(1)); retired.add(invocation.getArgument(2)); return mock(WrappedTask.class);
-        });
-        when(implementation.runLater(any(Runnable.class), anyLong())).thenAnswer(invocation -> {
-            timers.add(invocation.getArgument(0)); return mock(WrappedTask.class);
         });
     }
 }

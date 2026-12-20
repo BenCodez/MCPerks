@@ -95,6 +95,7 @@ class PerkDiagnosticsTest {
 	@Test
 	void playerReplyRechecksPermissionOnTheSendersOwner() {
 		Player admin = mock(Player.class);
+		scheduler.registerOwner(admin);
 		when(admin.isValid()).thenReturn(true);
 		when(admin.isOnline()).thenReturn(true);
 		UUID id = UUID.randomUUID();
@@ -106,6 +107,7 @@ class PerkDiagnosticsTest {
 		verify(admin, never()).sendMessage(anyString());
 		when(admin.hasPermission(PERMISSION)).thenReturn(false);
 		scheduler.tasks.remove().run();
+		verify(admin, org.mockito.Mockito.times(2)).hasPermission(PERMISSION);
 		verify(admin, never()).sendMessage(anyString());
 	}
 

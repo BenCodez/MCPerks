@@ -1,0 +1,40 @@
+name: Build MCPerks
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      # The install phase copies files to a developer's test server.
+      - name: Run tests and package MCPerks
+        run: mvn -B -ntp -f MCPerks/pom.xml -Ptests -DfailIfNoTests=true clean package
+
+      - name: Check the shaded plugin JAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          plugin=MCPerks/target/MCPerks.jar
+          unzip -tq "$plugin"
+          entries=$(mktemp)
+          unzip -Z1 "$plugin" > "$entries"
+          for entry in plugin.yml Config.yml Perks/Example.yml com/bencodez/mcperks/MCPerksMain.class com/bencodez/mcperks/advancedcore/AdvancedCorePlugin.class; do
+            grep -Fxq "$entry" "$entries" || { echo "Missing $entry in $plugin"; exit 1; }
+          done
