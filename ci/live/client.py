@@ -1,6 +1,7 @@
 """Short-lived, loopback-only offline player. No account, chat or admin privileges."""
 import json
 import socket
+import threading
 import struct
 import uuid
 
@@ -31,7 +32,7 @@ def string(value):
     return varint(len(data)) + data
 
 
-def play(root):
+def play(root, controls):
     import io
     packets = json.loads((root / "packets.json").read_text())
     version = json.loads((root / "version.json").read_text())
@@ -40,12 +41,30 @@ def play(root):
     with socket.create_connection(("127.0.0.1", 25565), timeout=30) as sock:
         stream = sock.makefile("rb")
 
+        lock = threading.Lock()
+
         def send(number, data=b""):
             data = varint(number) + data
-            sock.sendall(varint(len(data)) + data)
+            with lock:
+                sock.sendall(varint(len(data)) + data)
 
         def reply(name, data=b""):
             send(packets[phase]["serverbound"]["minecraft:" + name]["protocol_id"], data)
+
+        def interact(cue):
+            # Called by the console reader only after the plugin sets up the arena.
+            print("Client action", cue, flush=True)
+            if cue in ("start", "stop"):
+                action, sequence = (0, 1) if cue == "start" else (2, 2)
+                pos = struct.pack(">Q", (1 << 38) | 65)
+                reply("player_action", varint(action) + pos + bytes([4]) + varint(sequence))
+            elif cue in ("protected", "harvest"):
+                x, sequence = (3, 3) if cue == "protected" else (1, 4)
+                pos = struct.pack(">Q", (x << 38) | (2 << 12) | 65)
+                hit = pos + varint(1) + struct.pack(">fff??", 0.5, 0.85, 0.5, False, False)
+                reply("use_item_on", varint(0) + hit + varint(sequence))
+            else:
+                raise ValueError(cue)
 
         send(0, varint(protocol) + string("127.0.0.1") + struct.pack(">H", 25565) + varint(2))
         send(0, string("PerkTester") + uuid.UUID(int=1).bytes)
@@ -73,22 +92,16 @@ def play(root):
             elif packet == "finish_configuration":
                 reply("finish_configuration")
                 phase = "play"
+                controls.put(interact)
             elif packet == "keep_alive":
                 reply("keep_alive", data.read())
-            elif packet == "set_title_text":
-                # The test plugin cues the player over the existing game connection.
-                # Dig the western face of (1, 65, 0) using normal survival actions.
-                title = data.read()
-                for cue, action, sequence in [(b"PROBE_START", 0, 1), (b"PROBE_STOP", 2, 2)]:
-                    if cue in title:
-                        pos = struct.pack(">Q", (1 << 38) | 65)
-                        reply("player_action", varint(action) + pos + bytes([4]) + varint(sequence))
             elif packet == "player_position":
                 ack = varint(read_int(data))
+                position = data.read(24)
                 if version["id"].startswith("26."):
                     # 26.3+ echoes XYZ and yaw/pitch for our absolute teleports.
-                    position = data.read(24)
                     data.read(24)  # velocity
                     ack += position + data.read(8)
                 reply("accept_teleportation", ack)
                 reply("player_loaded")
+                reply("move_player_pos", position + bytes([1]))

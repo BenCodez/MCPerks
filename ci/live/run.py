@@ -49,6 +49,8 @@ def boot(directory, scenario):
     command = ["java", "-Xmx3G", "-XX:ActiveProcessorCount=2", "-Dlive.scenario=" + scenario,
                "-jar", str(ROOT / "server.jar"), "nogui"]
     lines = queue.Queue()
+    controls = queue.Queue()
+    interact = None
     with subprocess.Popen(command, cwd=directory, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, text=True, errors="replace") as server:
         def capture():
@@ -79,8 +81,11 @@ def boot(directory, scenario):
                 if "PROBE_FAILED" in line or "Could not pass event" in line or "Error occurred while enabling" in line:
                     raise RuntimeError(line)
                 if client is None and "Done (" in line and "For help" in line:
-                    client = pool.submit(play, ROOT)
+                    client = pool.submit(play, ROOT, controls)
                     deadline = time.monotonic() + 75
+                if client and "[LiveProbe] PROBE_ACTION " in line:
+                    interact = interact or controls.get(timeout=5)
+                    interact(line.split("PROBE_ACTION ", 1)[1].strip())
                 if client and "[LiveProbe] PROBE_PASSED " + scenario in line:
                     passed = True
                     break

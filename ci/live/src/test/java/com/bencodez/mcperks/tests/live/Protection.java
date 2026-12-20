@@ -10,7 +10,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockDamageEvent;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -27,6 +27,23 @@ final class Protection implements Listener {
         if (event.getBlock().equals(at(1, 2)) && event.getBlock().getType() == Material.WHEAT) {
             seedsDuringReplant = player.getInventory().getItem(9).getAmount();
         }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void damage(BlockDamageEvent event) {
+        probe.getLogger().info("Digging " + event.getBlock().getType() + ", cancelled=" + event.isCancelled());
+    }
+
+    private Block lastClick;
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void clicked(PlayerInteractEvent event) {
+        if (event.getPlayer() == player && event.getHand() == EquipmentSlot.HAND
+                && event.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) {
+            lastClick = event.getClickedBlock();
+        }
+        probe.getLogger().info("Interaction " + event.getAction() + " block=" + event.useInteractedBlock()
+                + " item=" + event.useItemInHand());
     }
 
     private boolean deniedOre;
@@ -58,9 +75,9 @@ final class Protection implements Listener {
             probe.activate(perk, 90);
         }
         probe.later(12, () -> {
-            player.sendTitle("PROBE_START", "", 0, 5, 0);
+            probe.getLogger().info("PROBE_ACTION start");
             probe.later(80, () -> {
-                player.sendTitle("PROBE_STOP", "", 0, 5, 0);
+                probe.getLogger().info("PROBE_ACTION stop");
                 probe.later(15, this::verifyMining);
             });
         });
@@ -139,9 +156,9 @@ final class Protection implements Listener {
         wheat.setAge(wheat.getMaximumAge());
         crop.setBlockData(wheat);
         var inv = player.getInventory();
-        Bukkit.getPluginManager().callEvent(new PlayerInteractEvent(player, Action.RIGHT_CLICK_BLOCK,
-                inv.getItemInMainHand(), crop, BlockFace.UP, EquipmentSlot.HAND));
-        probe.later(5, () -> {
+        probe.getLogger().info(denied ? "PROBE_ACTION protected" : "PROBE_ACTION harvest");
+        probe.later(9, () -> {
+            probe.check(crop.equals(lastClick), "server did not receive crop click at x=" + x);
             probe.check(crop.getBlockData() instanceof Ageable data
                     && (denied ? data.getAge() == data.getMaximumAge() : data.getAge() < data.getMaximumAge()),
                     "incorrect crop state, denied=" + denied);
