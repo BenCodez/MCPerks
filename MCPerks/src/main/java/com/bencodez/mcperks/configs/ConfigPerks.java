@@ -5,11 +5,14 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.EntityType;
@@ -200,7 +203,7 @@ public class ConfigPerks {
 	 * @return the vote site file
 	 */
 	public File getPerkFile(String perk) {
-		File dFile = new File(plugin.getDataFolder() + File.separator + "Perks", perk + ".yml");
+		File dFile = perkFilePath(perk);
 		FileConfiguration data = YamlConfiguration.loadConfiguration(dFile);
 		if (!dFile.exists()) {
 			try {
@@ -212,6 +215,10 @@ public class ConfigPerks {
 		}
 		return dFile;
 
+	}
+
+	private File perkFilePath(String perk) {
+		return new File(plugin.getDataFolder() + File.separator + "Perks", perk + ".yml");
 	}
 
 	@SuppressWarnings("deprecation")
@@ -247,9 +254,15 @@ public class ConfigPerks {
 		return (ArrayList<String>) getData(perk).getList("MCMMOSkills", new ArrayList<String>());
 	}
 
-	@SuppressWarnings("unchecked")
 	public ArrayList<String> getPerkDisabledWorlds(String perk) {
-		return (ArrayList<String>) getData(perk).getList("DisabledWorlds", plugin.getConfigFile().getDisabledWorlds());
+		return getPerkDisabledWorlds(perk, ignored -> {});
+	}
+
+	@SuppressWarnings("unchecked")
+	public ArrayList<String> getPerkDisabledWorlds(String perk, Consumer<Boolean> invalidOverride) {
+		FileConfiguration config = getData(perk);
+		invalidOverride.accept(config.contains("DisabledWorlds") && !config.isList("DisabledWorlds"));
+		return (ArrayList<String>) config.getList("DisabledWorlds", plugin.getConfigFile().getDisabledWorlds());
 	}
 
 	public String getPerkName(String perk) {
@@ -325,6 +338,10 @@ public class ConfigPerks {
 	 * @return the vote sites names
 	 */
 	public ArrayList<String> getPerksNames() {
+		return getPerksNames((name, reason) -> {});
+	}
+
+	public ArrayList<String> getPerksNames(BiConsumer<String, String> unloadedPerk) {
 		ArrayList<String> perks = getPerksFiles();
 		if (perks == null) {
 			return new ArrayList<String>();
@@ -333,17 +350,41 @@ public class ConfigPerks {
 			perks.set(i, perks.get(i).replace(".yml", ""));
 		}
 		for (int i = perks.size() - 1; i >= 0; i--) {
-			// plugin.getLogger().info(perks.get(i));
-			if (!getPerkEnabled(perks.get(i)) || perks.get(i).equalsIgnoreCase("Example")
-					|| perks.get(i).equalsIgnoreCase("null")) {
-				// plugin.getLogger().info("Removed: " + perks.get(i));
+			String name = perks.get(i);
+			if (name.equalsIgnoreCase("Example") || name.equalsIgnoreCase("null")) {
 				perks.remove(i);
-
+				continue;
+			}
+			String reason = readDisabledReason(name);
+			if (reason != null) {
+				unloadedPerk.accept(name, reason);
+				perks.remove(i);
 			}
 
 		}
 
 		return perks;
+	}
+
+	private String readDisabledReason(String name) {
+		YamlConfiguration config = new YamlConfiguration();
+		File file = perkFilePath(name);
+		if (!file.exists()) {
+			return getPerkEnabled(name) ? null : "disabled configuration";
+		}
+		try {
+			config.load(file);
+		} catch (InvalidConfigurationException e) {
+			plugin.getLogger().log(java.util.logging.Level.WARNING, "Invalid YAML in perk " + name, e);
+			return "invalid YAML; see server log";
+		} catch (IOException e) {
+			plugin.getLogger().log(java.util.logging.Level.WARNING, "Could not read perk " + name, e);
+			return "unreadable configuration; see server log";
+		}
+		if (config.contains("Enabled") && !config.isBoolean("Enabled")) {
+			return "invalid configuration: Enabled must be a boolean";
+		}
+		return config.getBoolean("Enabled") ? null : "disabled configuration";
 	}
 
 	public ArrayList<Material> getPerkSpecialBlocks(String perk) {
