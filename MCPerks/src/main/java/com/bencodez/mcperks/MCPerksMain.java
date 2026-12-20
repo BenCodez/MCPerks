@@ -35,6 +35,7 @@ import com.bencodez.mcperks.configs.Config;
 import com.bencodez.mcperks.configs.Lang;
 import com.bencodez.mcperks.data.ServerData;
 import com.bencodez.mcperks.listeners.EffectListeners;
+import com.bencodez.mcperks.listeners.RightClickHarvest;
 import com.bencodez.mcperks.listeners.compatability.McMMOEvents;
 import com.bencodez.mcperks.listeners.compatability.RoseStackerListener;
 import com.bencodez.mcperks.perk.EffectHandler;
@@ -43,6 +44,7 @@ import com.bencodez.mcperks.perk.PerkHandler;
 import com.bencodez.mcperks.perk.PerkSystemType;
 import com.bencodez.mcperks.placeholder.MCPerksExpansion;
 import com.bencodez.mcperks.rewardedit.MCPerksRewardEditActivations;
+import com.bencodez.mcperks.scheduling.OwnerTasks;
 import com.bencodez.mcperks.userapi.UserManager;
 import com.bencodez.mcperks.version.Only121VersionHandle;
 import com.bencodez.mcperks.version.Post123VersionHandle;
@@ -117,10 +119,19 @@ public class MCPerksMain extends AdvancedCorePlugin {
 		return this;
 	}
 
+	private volatile java.util.List<Runnable> beforeReload = java.util.List.of();
+	private volatile java.util.List<Runnable> afterReload = java.util.List.of();
+
 	public void loadListeners() {
+		OwnerTasks.initialize(this);
+		var before = new java.util.concurrent.CopyOnWriteArrayList<Runnable>();
+		var after = new java.util.concurrent.CopyOnWriteArrayList<Runnable>();
+		beforeReload = before;
+		afterReload = after;
+		EffectListeners effects = new EffectListeners(this);
 		PluginManager pm = getServer().getPluginManager();
 
-		pm.registerEvents(new EffectListeners(this), this);
+		pm.registerEvents(effects, this);
 		if (Bukkit.getPluginManager().getPlugin("mcMMO") != null) {
 			plugin.debug("Loading mcMMO support");
 			pm.registerEvents(new McMMOEvents(this), this);
@@ -131,6 +142,10 @@ public class MCPerksMain extends AdvancedCorePlugin {
 			pm.registerEvents(new RoseStackerListener(this), this);
 		}
 
+		RightClickHarvest harvest = new RightClickHarvest(this);
+		before.add(harvest::invalidate);
+		effects.attachHarvest(harvest);
+		pm.registerEvents(harvest, this);
 	}
 
 	/*
@@ -140,6 +155,8 @@ public class MCPerksMain extends AdvancedCorePlugin {
 	 */
 	@Override
 	public void onUnLoad() {
+		beforeReload.forEach(Runnable::run);
+		OwnerTasks.shutdown(this);
 		for (Perk perk : getPerkHandler().getActivePerks()) {
 			getMcperksServerData().saveOfflinePerk(perk);
 			perk.deactivatePerk(perk.getActivater());
@@ -481,6 +498,16 @@ public class MCPerksMain extends AdvancedCorePlugin {
 
 	@Override
 	public void reload() {
+		var finish = afterReload;
+		beforeReload.forEach(Runnable::run);
+		try {
+			reloadConfiguration();
+		} finally {
+			finish.forEach(Runnable::run);
+		}
+	}
+
+	private void reloadConfiguration() {
 		configFile.reloadData();
 		perkSystemType = configFile.getPerkSystemType();
 		Lang.getInstance().reloadData();
