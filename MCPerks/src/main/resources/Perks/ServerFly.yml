@@ -12,6 +12,8 @@ Effects:
 Item:
   Material: 'ELYTRA'
 # Add - world_the_end to allow flight in the default End world.
+# When the world-change check runs, leaving this list disables flight unless
+# the player has MCPerks.ServerFly.Bypass. An empty list defaults to world.
 FlyWorlds:
 - world
 - world_nether

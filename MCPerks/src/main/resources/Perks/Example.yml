@@ -43,8 +43,8 @@ Commands:
 DisableCommands:
 - 'say perk ended'
 
-# An explicit list overrides the global disabled worlds for this perk.
-DisabledWorlds: []
+# Leave this commented to inherit the global list. An explicit list replaces it.
+# DisabledWorlds: [example_world]
 
 # Leave false to preserve other attribute modifiers.
 ClearModifiers: false
