@@ -6,6 +6,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
+import org.bukkit.Material;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
@@ -28,7 +29,18 @@ class VeinMiningResourceTest {
             var options = (com.bencodez.mcperks.perk.VeinOptions) read.invoke(null, config);
             assertEquals(8, options.blocks());
             assertEquals(4, options.distance());
-            assertTrue(options.allows(org.bukkit.Material.DIAMOND_ORE, org.bukkit.Material.IRON_PICKAXE));
+            assertTrue(options.allows(Material.DIAMOND_ORE, Material.IRON_PICKAXE));
+            assertEquals(19, options.materials().size());
+            for (String ore : List.of("COAL", "COPPER", "IRON", "GOLD", "REDSTONE", "LAPIS", "DIAMOND", "EMERALD")) {
+                for (String prefix : List.of("", "DEEPSLATE_")) {
+                    Material material = Material.valueOf(prefix + ore + "_ORE");
+                    assertTrue(options.allows(material, Material.DIAMOND_PICKAXE), material.name());
+                }
+            }
+            for (Material material : List.of(Material.NETHER_GOLD_ORE, Material.NETHER_QUARTZ_ORE, Material.ANCIENT_DEBRIS)) {
+                assertTrue(options.allows(material, Material.DIAMOND_PICKAXE), material.name());
+            }
+            assertFalse(options.allows(Material.STONE, Material.DIAMOND_PICKAXE));
         }
     }
 }
