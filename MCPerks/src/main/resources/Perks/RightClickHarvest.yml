@@ -14,6 +14,7 @@ Effects:
 - 'RightClickHarvest'
 # Add another tool on its own line, for example - DIAMOND_HOE.
 # To allow any held tool, replace the whole list with WhitelistedTools: []
+# The example limits harvesting to iron hoes. Add other hoes as needed.
 WhitelistedTools:
 - IRON_HOE
 Item:

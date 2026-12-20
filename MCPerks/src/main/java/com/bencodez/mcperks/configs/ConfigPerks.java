@@ -407,7 +407,14 @@ public class ConfigPerks {
 		}
 		ArrayList<Material> blocks = new ArrayList<Material>();
 		for (String str : list) {
-			blocks.add(Material.valueOf(str));
+			try {
+				blocks.add(Material.valueOf(str));
+			} catch (IllegalArgumentException unknown) {
+				plugin.getLogger().warning(perk + ".yml Blocks: skipping unavailable material " + str);
+			}
+		}
+		if (!list.isEmpty() && blocks.isEmpty()) {
+			throw new IllegalArgumentException(perk + ".yml Blocks has no supported materials");
 		}
 		return blocks;
 

@@ -1,5 +1,6 @@
 # Apply a speed potion. Amplifier 0 gives level I.
 # For an attribute modifier instead, see IncreaseMoveSpeed.yml.
+# The potion has its own Duration. This instant perk has no active TimeLasts timer.
 Enabled: true
 # Each player must wait 24h between uses. Set to 30m for a shorter cooldown.
 CoolDown: 24h

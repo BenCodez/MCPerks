@@ -11,8 +11,18 @@ Description: 'Give yourself fortune for %TimeLasts% seconds.'
 # For example, Fortune:50 adds one extra item to a drop of two.
 Effects:
 - 'Fortune:100'
-# Add - DEEPSLATE_DIAMOND_ORE on its own line for deep diamond veins.
+# Include both stone and deepslate variants. Remove entries to restrict bonus drops.
 Blocks:
+- COPPER_ORE
+- DEEPSLATE_COPPER_ORE
+- DEEPSLATE_IRON_ORE
+- DEEPSLATE_DIAMOND_ORE
+- DEEPSLATE_LAPIS_ORE
+- DEEPSLATE_REDSTONE_ORE
+- DEEPSLATE_COAL_ORE
+- DEEPSLATE_EMERALD_ORE
+- DEEPSLATE_GOLD_ORE
+- NETHER_GOLD_ORE
 - IRON_ORE
 - DIAMOND_ORE
 - LAPIS_ORE

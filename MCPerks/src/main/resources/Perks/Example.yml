@@ -11,6 +11,11 @@ CoolDown: 24h
 # To make everyone wait after any player uses the perk, uncomment the next line.
 # GlobalCoolDown: 24h
 
+# Optional command aliases. Restart after editing these.
+# Aliases: [welcomeperk]
+# Add GlobalCommands to Effects to run once per application, including reapplications.
+# GlobalCommands: ['say Welcome!']
+
 # Name and Description appear in the perk menu.
 Name: 'Cure Hunger'
 Description: 'Fill everybodys stomach.'
@@ -46,7 +51,7 @@ ClearModifiers: false
 
 # For a timed perk, uncomment TimeLasts to keep it active for five minutes.
 # TimeLasts: 5m
-# Uncomment the next line to reapply effects every minute while active.
+# Reapplying effects can repeat commands and rewards. Remove those first.
 # ReActivateEffectsTimer: 1m
 
 # Duration sets how long each potion lasts. Use 2m for two minutes. Amplifier 0 is level I.
@@ -62,6 +67,20 @@ Priority: 0
 Rewards:
 - 'Example'
 
+# Optional filters for effects that support them. Choose Bukkit material names.
+# WhitelistedTools: [DIAMOND_PICKAXE]
+# WhitelistedBlocks: [STONE, DEEPSLATE]
+# BlacklistedBlocks: [CHEST]
+# RequiredEnchants:
+#   efficiency: 3
+
+# Override individual menu states. Unspecified states inherit the global lore.
+# Lore:
+#   Available: ['&a%Description%', '&7Cooldown: %CoolDown%']
+#   Active: ['&a%TimeLeft% remaining']
+#   InCoolDown: ['&cWait %CoolDownLeft%']
+#   LimitReached: ['&cNo uses remaining']
+
 # Choose a Bukkit material for the menu icon.
 Item:
   Material: 'BREAD'
@@ -74,12 +93,22 @@ Item:
 # - '2'
 # - '1'
 
-# Use the same Firework structure under ActivationEffect or DeactivationEffect.
+# These optional sections accept the same AdvancedCore structure as CountDownEffect.
+# ActivationEffect:
+#   Firework:
+#     Enabled: true
+#     Colors: [GREEN]
+#     Types: [BALL]
+# DeactivationEffect:
+#   Firework:
+#     Enabled: true
+#     Colors: [RED]
+#     Types: [BALL]
 # CountDownEffect:
 #   Firework:
 #     Enabled: true
 #     Power: 2
-#     Colors: [GRAY, SILVER]
+#     Colors: [GRAY, LIGHT_GRAY]
 #     FadeOutColor: [RED]
 #     Trail: true
 #     Flicker: true

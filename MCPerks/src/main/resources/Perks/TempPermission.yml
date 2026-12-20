@@ -1,5 +1,6 @@
 # Grant the permission while the perk is active.
 # Replace MCPerks.test with the permission node you want to grant.
+# Check your permission provider and verify the node is removed after expiry.
 Enabled: true
 # Each player must wait 24h between uses. Set to 30m for a shorter cooldown.
 CoolDown: 24h

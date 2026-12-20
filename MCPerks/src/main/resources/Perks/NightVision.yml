@@ -1,5 +1,6 @@
 # Apply night vision.
 # Use Duration to change how long the potion lasts.
+# The potion has its own Duration. This instant perk has no active TimeLasts timer.
 Enabled: true
 # Each player must wait 24h between uses. Set to 30m for a shorter cooldown.
 CoolDown: 24h
