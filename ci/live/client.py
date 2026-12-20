@@ -75,6 +75,14 @@ def play(root):
                 phase = "play"
             elif packet == "keep_alive":
                 reply("keep_alive", data.read())
+            elif packet == "set_title_text":
+                # The test plugin cues the player over the existing game connection.
+                # Dig the western face of (1, 65, 0) using normal survival actions.
+                title = data.read()
+                for cue, action, sequence in [(b"PROBE_START", 0, 1), (b"PROBE_STOP", 2, 2)]:
+                    if cue in title:
+                        pos = struct.pack(">Q", (1 << 38) | 65)
+                        reply("player_action", varint(action) + pos + bytes([4]) + varint(sequence))
             elif packet == "player_position":
                 ack = varint(read_int(data))
                 if version["id"].startswith("26."):

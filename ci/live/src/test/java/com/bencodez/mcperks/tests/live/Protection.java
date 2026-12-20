@@ -58,8 +58,11 @@ final class Protection implements Listener {
             probe.activate(perk, 90);
         }
         probe.later(12, () -> {
-            probe.check(player.breakBlock(at(1, 0)), "origin break failed");
-            probe.later(15, this::verifyMining);
+            player.sendTitle("PROBE_START", "", 0, 5, 0);
+            probe.later(80, () -> {
+                player.sendTitle("PROBE_STOP", "", 0, 5, 0);
+                probe.later(15, this::verifyMining);
+            });
         });
     }
 
@@ -77,6 +80,7 @@ final class Protection implements Listener {
     }
 
     private void verifyMining() {
+        probe.check(at(1, 0).isEmpty(), "client did not mine the origin");
         probe.check(at(2, 0).isEmpty(), "allowed adjacent ore not mined");
         probe.check(deniedOre, "WorldGuard did not cancel secondary break");
         for (int x = 3; x <= 5; x++) {
@@ -98,6 +102,25 @@ final class Protection implements Listener {
     private void precision() {
         probe.check(at(2, -2).getType() == Material.GOLD_ORE, "precision did not suppress chaining");
         player.setSneaking(false);
+        // Player placement metadata must prevent chaining, unlike the unmarked
+        // ore just mined through the player connection.
+        var placed = at(1, -1);
+        var previous = placed.getState();
+        placed.setType(Material.COAL_ORE);
+        at(2, -1).setType(Material.COAL_ORE);
+        var placement = new BlockPlaceEvent(placed, previous, placed.getRelative(BlockFace.DOWN),
+                new ItemStack(Material.COAL_ORE), player, true, EquipmentSlot.HAND);
+        Bukkit.getPluginManager().callEvent(placement);
+        probe.check(!placement.isCancelled() && placed.hasMetadata("Placed"), "placement not recorded");
+        probe.check(player.breakBlock(placed), "placed origin break denied");
+        probe.later(6, () -> {
+            probe.check(at(2, -1).getType() == Material.COAL_ORE, "placed origin started a vein");
+            probe.getLogger().info("VEIN_PASSED client break, region boundary, precision and placed ore");
+            bonuses();
+        });
+    }
+
+    private void bonuses() {
         probe.activate("AutoItemPickups", 90);
         probe.activate("Farmer", 90);
         probe.activate("Fortune", 90);

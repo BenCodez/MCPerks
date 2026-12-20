@@ -669,6 +669,16 @@ public class EffectListeners implements Listener {
 
 	}
 
+	// Flush the login batch on the storage worker while the plugin classloader is
+	// still available. Short sessions can end before the periodic cache flush.
+	@EventHandler(priority = EventPriority.MONITOR)
+	public void persistLoginChanges(AdvancedCoreLoginEvent event) {
+		Player player = event.getPlayer();
+		if (player == null || !plugin.isEnabled()) return;
+		var cache = plugin.getMcperksUserManager().getMCPerksUser(player).getCache();
+		if (cache != null) cache.processChangesAsync();
+	}
+
 	@EventHandler(ignoreCancelled = true)
 	public void onPlayerRespawn(PlayerRespawnEvent event) {
 		Player player = event.getPlayer();

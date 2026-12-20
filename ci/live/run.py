@@ -100,7 +100,9 @@ def boot(directory, scenario):
         if server.returncode != 0:
             raise RuntimeError(f"Server exited {server.returncode}")
         log = (ROOT / (scenario + ".log")).read_text()
-        for failure in ("Error occurred while disabling", "generated an exception", "Could not pass event"):
+        for failure in ("Error occurred while disabling", "generated an exception", "Could not pass event",
+                        "Deferred user-cache cleanup failed", "Failed to shut down", "Unable to restore perk",
+                        "Unable to resolve owner for", "zip file closed"):
             if failure in log:
                 raise RuntimeError(failure)
 
