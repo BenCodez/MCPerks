@@ -27,6 +27,7 @@ public final class LiveProbe extends JavaPlugin {
             check(!player.isOp(), "probe must be non-op");
             switch (scenario) {
                 case "smoke" -> smoke();
+                case "seed", "recover", "verify" -> Restart.run(this);
                 default -> throw new AssertionError("unknown scenario " + scenario);
             }
         });

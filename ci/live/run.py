@@ -109,4 +109,16 @@ if __name__ == "__main__":
     case = sys.argv[1]
     work = ROOT / case
     fixture(work)
-    boot(work, case)
+    if case == "restart":
+        config = work / "plugins/MCPerks/Config.yml"
+        config.write_text(config.read_text().replace("LimitActivations: false", "LimitActivations: true"))
+        perks = config.parent / "Perks"
+        grant = (perks / "LiveGrant.yml").read_text()
+        (perks / "LiveGrant.yml").write_text(grant.replace("TimeLasts: 1m", "TimeLasts: 15m"))
+        (perks / "Waiting.yml").write_text(grant.replace("live.temporary", "live.waiting"))
+        (perks / "Always.yml").write_text(grant.replace("live.temporary", "live.permanent")
+                                          .replace("TimeLasts: 1m", "TimeLasts: -1"))
+        for phase in ("seed", "recover", "verify"):
+            boot(work, phase)
+    else:
+        boot(work, case)
