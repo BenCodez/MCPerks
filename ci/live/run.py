@@ -48,8 +48,8 @@ generate-structures=false
 
 def boot(directory, scenario):
     spigot = (ROOT / "platform").read_text().strip() == "spigot"
-    # Match VotingPlugin's live Spigot launcher, including the runner's native CPU count.
-    options = ["-Xms512M", "-Xmx2G"] if spigot else ["-Xmx3G", "-XX:ActiveProcessorCount=2"]
+    # Use the same heap and native runner CPU count on both servers.
+    options = ["-Xms512M", "-Xmx2G"]
     command = ["java", *options, "-Dlive.scenario=" + scenario, "-jar", str(ROOT / "server.jar")]
     if spigot:
         command.append("--nojline")
