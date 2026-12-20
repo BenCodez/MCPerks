@@ -161,7 +161,11 @@ public class MCPerksMain extends AdvancedCorePlugin {
 	@Override
 	public void onUnLoad() {
 		beforeReload.forEach(Runnable::run);
-		OwnerTasks.shutdown(this);
+		try {
+			if (effectHandler != null) effectHandler.shutdownModifiers();
+		} finally {
+			OwnerTasks.shutdown(this);
+		}
 		getPerkHandler().clearQueue();
 		for (Perk perk : getPerkHandler().getActivePerks()) {
 			if (perk.isActive()) getMcperksServerData().saveOfflinePerk(perk);
@@ -222,6 +226,10 @@ public class MCPerksMain extends AdvancedCorePlugin {
 				return getMcperksUserManager().getMCPerksUser(player);
 			}
 		});
+
+		for (var player : Bukkit.getOnlinePlayers()) {
+			OwnerTasks.run(this, player, () -> effectHandler.reconcileModifiers(player), () -> {});
+		}
 
 		Bukkit.getScheduler().runTaskLaterAsynchronously(plugin, new Runnable() {
 

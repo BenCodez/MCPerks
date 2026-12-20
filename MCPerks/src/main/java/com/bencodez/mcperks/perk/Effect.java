@@ -6,8 +6,6 @@ import java.util.Set;
 import java.util.UUID;
 
 import org.bukkit.Bukkit;
-import org.bukkit.attribute.AttributeModifier;
-import org.bukkit.attribute.AttributeModifier.Operation;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffectType;
 
@@ -18,7 +16,6 @@ import com.bencodez.mcperks.configs.ConfigPerks;
 import com.bencodez.mcperks.effects.FlyEffect;
 import com.bencodez.mcperks.effects.PotionEffect;
 import com.bencodez.mcperks.userapi.MCPerksUser;
-import com.bencodez.mcperks.version.Pre121VersionHandle;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -131,6 +128,10 @@ public enum Effect {
 
 	@SuppressWarnings({ "deprecation", "removal" })
 	public void removeEffect(MCPerksMain plugin, Perk perk, ArrayList<String> players1) {
+		if (GrantModifiers.manages(this)) {
+			plugin.getEffectHandler().grants.dispatch(plugin, perk, this, players1, false);
+			return;
+		}
 		ArrayList<Player> players = new ArrayList<Player>();
 		for (String uuid : players1) {
 			Player player = Bukkit.getPlayer(UUID.fromString(uuid));
@@ -144,67 +145,6 @@ public enum Effect {
 		switch (this) {
 		case Fly:
 			new FlyEffect().disableFly(perk.getFlyWorlds(), players);
-			break;
-		case IncreaseMaxHealth:
-			for (Player p : players) {
-				for (AttributeModifier modifier : p
-						.getAttribute(plugin.getVersionHandle().getAttribute("MAX_HEALTH", "GENERIC_MAX_HEALTH"))
-						.getModifiers()) {
-					if (MCPerksMain.plugin.getEffectHandler().isActive(modifier)) {
-						p.getAttribute(plugin.getVersionHandle().getAttribute("MAX_HEALTH", "GENERIC_MAX_HEALTH"))
-								.removeModifier(modifier);
-						if (plugin.getVersionHandle() instanceof Pre121VersionHandle) {
-							MCPerksMain.plugin.getEffectHandler().remove(modifier.getUniqueId());
-						}
-					}
-				}
-			}
-			break;
-		case IncreaseStrength:
-			for (Player p : players) {
-				for (AttributeModifier modifier : p
-						.getAttribute(plugin.getVersionHandle().getAttribute("ATTACK_DAMAGE", "GENERIC_ATTACK_DAMAGE"))
-						.getModifiers()) {
-					if (MCPerksMain.plugin.getEffectHandler().isActive(modifier)) {
-						p.getAttribute(plugin.getVersionHandle().getAttribute("ATTACK_DAMAGE", "GENERIC_ATTACK_DAMAGE"))
-								.removeModifier(modifier);
-						if (plugin.getVersionHandle() instanceof Pre121VersionHandle) {
-							MCPerksMain.plugin.getEffectHandler().remove(modifier.getUniqueId());
-						}
-					}
-				}
-			}
-			break;
-		case IncreaseLuck:
-			for (Player p : players) {
-				for (AttributeModifier modifier : p
-						.getAttribute(plugin.getVersionHandle().getAttribute("LUCK", "GENERIC_LUCK")).getModifiers()) {
-					if (MCPerksMain.plugin.getEffectHandler().isActive(modifier)) {
-						p.getAttribute(plugin.getVersionHandle().getAttribute("LUCK", "GENERIC_LUCK"))
-								.removeModifier(modifier);
-						if (plugin.getVersionHandle() instanceof Pre121VersionHandle) {
-							MCPerksMain.plugin.getEffectHandler().remove(modifier.getUniqueId());
-						}
-					}
-				}
-			}
-			break;
-		case MoveSpeed:
-			for (Player p : players) {
-				for (AttributeModifier modifier : p
-						.getAttribute(
-								plugin.getVersionHandle().getAttribute("MOVEMENT_SPEED", "GENERIC_MOVEMENT_SPEED"))
-						.getModifiers()) {
-					if (MCPerksMain.plugin.getEffectHandler().isActive(modifier)) {
-						p.getAttribute(
-								plugin.getVersionHandle().getAttribute("MOVEMENT_SPEED", "GENERIC_MOVEMENT_SPEED"))
-								.removeModifier(modifier);
-						if (plugin.getVersionHandle() instanceof Pre121VersionHandle) {
-							MCPerksMain.plugin.getEffectHandler().remove(modifier.getUniqueId());
-						}
-					}
-				}
-			}
 			break;
 		case Potions:
 			for (Player p : players) {
@@ -225,13 +165,6 @@ public enum Effect {
 					}
 				}
 
-			}
-			break;
-		case TempPermission:
-			if (!getPermission().isEmpty()) {
-				for (Player p : players) {
-					perk.getPlugin().getMcperksUserManager().getMCPerksUser(p).removePermission(getPermission());
-				}
 			}
 			break;
 		case Commands:
@@ -257,6 +190,10 @@ public enum Effect {
 
 	@SuppressWarnings("removal")
 	public void runEffect(MCPerksMain plugin, Perk perk, MCPerksUser user, ArrayList<String> uuids) {
+		if (GrantModifiers.manages(this)) {
+			plugin.getEffectHandler().grants.dispatch(plugin, perk, this, uuids, true);
+			return;
+		}
 		ArrayList<Player> players = new ArrayList<Player>();
 		for (String uuid : uuids) {
 			Player player = Bukkit.getPlayer(UUID.fromString(uuid));
@@ -369,96 +306,6 @@ public enum Effect {
 			HashMap<String, String> placeholders = new HashMap<String, String>();
 			placeholders.put("player", perk.getActivater().getPlayerName());
 			MiscUtils.getInstance().executeConsoleCommands(perk.getGlobalCommands(), placeholders, false);
-			break;
-		case IncreaseMaxHealth:
-			if (perk.isClearModifiers()) {
-				for (Player p : players) {
-					for (AttributeModifier m : p
-							.getAttribute(plugin.getVersionHandle().getAttribute("MAX_HEALTH", "GENERIC_MAX_HEALTH"))
-							.getModifiers()) {
-						p.getAttribute(plugin.getVersionHandle().getAttribute("MAX_HEALTH", "GENERIC_MAX_HEALTH"))
-								.removeModifier(m);
-					}
-				}
-			}
-
-			for (Player p : players) {
-				AttributeModifier m = plugin.getVersionHandle().getModifier(getModifier(), Operation.ADD_NUMBER);
-				if (plugin.getVersionHandle() instanceof Pre121VersionHandle) {
-					MCPerksMain.plugin.getEffectHandler().add(m.getUniqueId());
-				}
-				p.getAttribute(plugin.getVersionHandle().getAttribute("MAX_HEALTH", "GENERIC_MAX_HEALTH"))
-						.addModifier(m);
-			}
-			break;
-		case IncreaseStrength:
-			if (perk.isClearModifiers()) {
-				for (Player p : players) {
-					for (AttributeModifier m : p
-							.getAttribute(
-									plugin.getVersionHandle().getAttribute("ATTACK_DAMAGE", "GENERIC_ATTACK_DAMAGE"))
-							.getModifiers()) {
-						p.getAttribute(plugin.getVersionHandle().getAttribute("ATTACK_DAMAGE", "GENERIC_ATTACK_DAMAGE"))
-								.removeModifier(m);
-					}
-				}
-			}
-			for (Player p : players) {
-				AttributeModifier m = plugin.getVersionHandle().getModifier(getModifier(), Operation.ADD_NUMBER);
-				if (plugin.getVersionHandle() instanceof Pre121VersionHandle) {
-					MCPerksMain.plugin.getEffectHandler().add(m.getUniqueId());
-				}
-				p.getAttribute(plugin.getVersionHandle().getAttribute("ATTACK_DAMAGE", "GENERIC_ATTACK_DAMAGE"))
-						.addModifier(m);
-			}
-			break;
-		case IncreaseLuck:
-			if (perk.isClearModifiers()) {
-				for (Player p : players) {
-					for (AttributeModifier m : p
-							.getAttribute(plugin.getVersionHandle().getAttribute("LUCK", "GENERIC_LUCK"))
-							.getModifiers()) {
-						p.getAttribute(plugin.getVersionHandle().getAttribute("LUCK", "GENERIC_LUCK"))
-								.removeModifier(m);
-					}
-				}
-			}
-			for (Player p : players) {
-				AttributeModifier m = plugin.getVersionHandle().getModifier(getModifier(), Operation.ADD_NUMBER);
-				if (plugin.getVersionHandle() instanceof Pre121VersionHandle) {
-					MCPerksMain.plugin.getEffectHandler().add(m.getUniqueId());
-				}
-				p.getAttribute(plugin.getVersionHandle().getAttribute("LUCK", "GENERIC_LUCK")).addModifier(m);
-			}
-			break;
-		case MoveSpeed:
-			if (perk.isClearModifiers()) {
-				for (Player p : players) {
-					for (AttributeModifier m : p
-							.getAttribute(
-									plugin.getVersionHandle().getAttribute("MOVEMENT_SPEED", "GENERIC_MOVEMENT_SPEED"))
-							.getModifiers()) {
-						p.getAttribute(
-								plugin.getVersionHandle().getAttribute("MOVEMENT_SPEED", "GENERIC_MOVEMENT_SPEED"))
-								.removeModifier(m);
-					}
-				}
-			}
-			for (Player p : players) {
-				AttributeModifier m = plugin.getVersionHandle().getModifier(getModifier(), Operation.MULTIPLY_SCALAR_1);
-				if (plugin.getVersionHandle() instanceof Pre121VersionHandle) {
-					MCPerksMain.plugin.getEffectHandler().add(m.getUniqueId());
-				}
-				p.getAttribute(plugin.getVersionHandle().getAttribute("MOVEMENT_SPEED", "GENERIC_MOVEMENT_SPEED"))
-						.addModifier(m);
-			}
-			break;
-		case TempPermission:
-			if (!getPermission().isEmpty()) {
-				for (Player p : players) {
-					perk.getPlugin().getMcperksUserManager().getMCPerksUser(p).addPermission(getPermission());
-				}
-			}
 			break;
 		default:
 			break;

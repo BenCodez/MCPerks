@@ -63,6 +63,16 @@ public class Perk {
 
 	/** The increase percent. */
 	private double increasePercent;
+	private final java.util.EnumMap<Effect, Double> modifiers = new java.util.EnumMap<>(Effect.class);
+	private final java.util.Set<String> temporaryPermissions = new java.util.LinkedHashSet<>();
+	private volatile boolean expired;
+	boolean expired() {
+		return expired;
+	}
+
+	java.util.Set<String> temporaryPermissions() {
+		return java.util.Collections.unmodifiableSet(temporaryPermissions);
+	}
 
 	/** The limit. */
 	private int limit;
@@ -171,7 +181,9 @@ public class Perk {
 		increasePercent = perk.increasePercent;
 		limit = perk.limit;
 		isEnabled = perk.isEnabled;
-		effects = perk.effects;
+		effects = new ArrayList<>(perk.effects);
+		modifiers.putAll(perk.modifiers);
+		temporaryPermissions.addAll(perk.temporaryPermissions);
 		repairIntervals.putAll(perk.repairIntervals);
 		active = perk.active;
 		experation = perk.experation;
@@ -252,30 +264,29 @@ public class Perk {
 		blackedListedMobs = ConfigPerks.getInstance().getPerkBlackListedMobs(perk);
 
 		for (String effectLine : ConfigPerks.getInstance().getPerkEffects(perk)) {
-			String[] data = effectLine.split(":");
+			String[] data = effectLine.split(":", 2);
 			Effect effect = Effect.fromString(data[0]);
-			if (effect != null && effect.isEffect(Effect.RandomToolRepair, Effect.ToolRepair,
+			if (effect == null) throw new IllegalArgumentException("Unknown effect for " + perk + ": " + data[0]);
+			if (effect.isEffect(Effect.RandomToolRepair, Effect.ToolRepair,
 					Effect.RandomArmorRepair, Effect.ArmorRepair, Effect.RandomAllRepair, Effect.AllRepair)) {
 				repairIntervals.put(effect, data.length == 1 ? 1000L
 						: PerkDuration.repairMillis(effectLine.substring(effectLine.indexOf(':') + 1)));
-			} else if (data.length > 1) {
-				if (MessageAPI.isDouble(data[1])) {
-					effect.setModifier(Double.valueOf(data[1]));
-					if (effect.usesModifier() && effect.usesIncreasePercentage()) {
-						if (increasePercent == -1) {
-							increasePercent = effect.getModifier();
-						}
-					}
-				} else if (effect.equals(Effect.TempPermission)) {
-					effect.setPermission(data[1]);
+			} else if (effect == Effect.TempPermission) {
+				if (data.length == 1) continue;
+				for (String node : data[1].split("\\|")) {
+					if (!node.isBlank()) temporaryPermissions.add(node.trim());
 				}
-
-			} else {
-				if (effect.usesModifier() && effect.usesIncreasePercentage()) {
-					effect.setModifier(increasePercent);
+			} else if (data.length == 2 && MessageAPI.isDouble(data[1])) {
+				double value = Double.parseDouble(data[1]);
+				if (Double.isFinite(value)) {
+					modifiers.put(effect, value);
+					// Legacy definitions use the first explicit percentage for later bare effects.
+					if (increasePercent == -1 && effect.usesIncreasePercentage()) increasePercent = value;
 				}
+			} else if (effect.usesIncreasePercentage()) {
+				modifiers.put(effect, increasePercent);
 			}
-			effects.add(effect);
+			if (!effects.contains(effect)) effects.add(effect);
 		}
 
 		disabledWorlds = ConfigPerks.getInstance().getPerkDisabledWorlds(perk,
@@ -424,6 +435,7 @@ public class Perk {
 
 	private void finish(MCPerksUser user, boolean restarting) {
 		setExperation(user, 0);
+		expired = true;
 		setActive(false);
 		// Main.plugin.getEffectHandler().deactivate(this);
 		MCPerksMain.plugin
@@ -694,7 +706,7 @@ public class Perk {
 		if (interval != null) return interval;
 		for (Effect eff : effects) {
 			if (eff.isEffect(effect)) {
-				return eff.getModifier();
+				return modifiers.getOrDefault(effect, 1.0);
 			}
 		}
 		return increasePercent;
