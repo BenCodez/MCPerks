@@ -176,9 +176,111 @@ class GrantModifiersTest {
 		grants.change("release", plugin, player, a, Effect.IncreaseLuck);
 		verify(target).removeModifier(first);
 		verify(target, never()).removeModifier(second);
-		grants.shutdown();
+		new com.bencodez.mcperks.tests.scheduling.OwnerTaskHarness(plugin, player);
+		grants.shutdown(plugin);
 		verify(target).removeModifier(second);
 		verify(target, never()).removeModifier(foreign);
+	}
+
+	@Test
+	void foliaDisableDrainsEachPlayerOnlyOnTheirOwnScheduler() throws Exception {
+		MCPerksMain plugin = mock(MCPerksMain.class);
+		when(plugin.isEnabled()).thenReturn(true);
+		when(plugin.getLogger()).thenReturn(mock(java.util.logging.Logger.class));
+		Player player = mock(Player.class), retired = mock(Player.class);
+		when(player.getUniqueId()).thenReturn(UUID.randomUUID());
+		when(retired.getUniqueId()).thenReturn(UUID.randomUUID());
+		var harness = new com.bencodez.mcperks.tests.scheduling.OwnerTaskHarness(plugin, player, true);
+		when(harness.implementation.runAtEntityWithFallback(eq(retired), any(), any()))
+				.thenReturn(java.util.concurrent.CompletableFuture.completedFuture(
+						com.bencodez.simpleapi.folialib.enums.EntityTaskResult.SCHEDULER_RETIRED));
+		var handler = new com.bencodez.mcperks.perk.EffectHandler(plugin);
+		when(plugin.getEffectHandler()).thenReturn(handler);
+		var field = handler.getClass().getDeclaredField("grants");
+		field.setAccessible(true);
+		var grants = new Registry(field.get(handler));
+		Perk grant = mock(Perk.class);
+		when(nodes(grant)).thenReturn(Set.of("temporary"));
+		PermissionAttachment first = mock(PermissionAttachment.class), second = mock(PermissionAttachment.class);
+		when(player.addAttachment(plugin)).thenReturn(first);
+		when(retired.addAttachment(plugin)).thenReturn(second);
+		VersionHandle version = mock(VersionHandle.class);
+		when(plugin.getVersionHandle()).thenReturn(version);
+		AttributeInstance target = mock(AttributeInstance.class);
+		AttributeModifier modifier = mock(AttributeModifier.class);
+		when(version.getPlayerAttribute(player, "LUCK")).thenReturn(target);
+		when(version.getModifier(0, Operation.ADD_NUMBER)).thenReturn(modifier);
+		grants.change("apply", plugin, player, grant, Effect.TempPermission);
+		grants.change("apply", plugin, player, grant, Effect.IncreaseLuck);
+		grants.change("apply", plugin, retired, grant, Effect.TempPermission);
+		harness.lifecycle.fireDisable(plugin);
+		assertEquals(1, harness.tasks.size());
+		handler.shutdownModifiers();
+		verify(first, never()).remove();
+		verify(second, never()).remove();
+		verify(target, never()).removeModifier(modifier);
+		harness.tasks.remove().run();
+		verify(first).remove();
+		verify(target).removeModifier(modifier);
+		verify(second, never()).remove();
+		verify(plugin.getLogger()).warning(contains("Modifier cleanup unavailable"));
+		grants.disconnect(retired);
+		verify(second).remove();
+		grants.change("apply", plugin, player, grant, Effect.TempPermission);
+		verify(player).addAttachment(plugin);
+		assertTrue(harness.tasks.isEmpty());
+	}
+
+	@Test
+	void cancelledNativeTaskLeavesRecoverablePermissionsOnReenable() throws Exception {
+		MCPerksMain plugin = mock(MCPerksMain.class);
+		when(plugin.isEnabled()).thenReturn(true);
+		Player player = mock(Player.class);
+		when(player.getUniqueId()).thenReturn(UUID.randomUUID());
+		var harness = new com.bencodez.mcperks.tests.scheduling.OwnerTaskHarness(plugin, player, true);
+		var handler = new com.bencodez.mcperks.perk.EffectHandler(plugin);
+		when(plugin.getEffectHandler()).thenReturn(handler);
+		var field = handler.getClass().getDeclaredField("grants");
+		field.setAccessible(true);
+		var grants = new Registry(field.get(handler));
+		Perk grant = mock(Perk.class);
+		when(nodes(grant)).thenReturn(Set.of("temporary"));
+		PermissionAttachment attachment = mock(PermissionAttachment.class);
+		when(player.addAttachment(plugin)).thenReturn(attachment);
+		when(attachment.getPlugin()).thenReturn(plugin);
+		grants.change("apply", plugin, player, grant, Effect.TempPermission);
+		var marker = org.mockito.ArgumentCaptor.forClass(org.bukkit.permissions.PermissionRemovedExecutor.class);
+		verify(attachment).setRemovalCallback(marker.capture());
+		when(attachment.getRemovalCallback()).thenReturn(marker.getValue());
+		var info = mock(org.bukkit.permissions.PermissionAttachmentInfo.class);
+		when(info.getAttachment()).thenReturn(attachment);
+		when(player.getEffectivePermissions()).thenReturn(Set.of(info));
+		when(plugin.getVersionHandle()).thenReturn(mock(VersionHandle.class));
+		grants.reconcile(plugin, player);
+		harness.lifecycle.disable(() -> {
+			assertEquals(1, harness.tasks.size());
+			harness.tasks.clear();
+		});
+		verify(attachment, never()).remove();
+		when(plugin.isEnabled()).thenReturn(true);
+		var next = new Registry();
+		next.reconcile(plugin, player);
+		verify(attachment).remove();
+
+		// An overlapping permission can hide an old attachment until release.
+		PermissionAttachment current = mock(PermissionAttachment.class);
+		when(player.addAttachment(plugin)).thenReturn(current);
+		when(player.getEffectivePermissions()).thenReturn(Set.of());
+		next.change("apply", plugin, player, grant, Effect.TempPermission);
+		PermissionAttachment hidden = mock(PermissionAttachment.class);
+		when(hidden.getPlugin()).thenReturn(plugin);
+		when(hidden.getRemovalCallback()).thenReturn(marker.getValue());
+		when(info.getAttachment()).thenReturn(hidden);
+		when(player.getEffectivePermissions()).thenReturn(Set.of(info));
+		next.change("release", plugin, player, grant, Effect.TempPermission);
+		var order = inOrder(current, hidden);
+		order.verify(current).remove();
+		order.verify(hidden).remove();
 	}
 
 	@Test
@@ -252,6 +354,8 @@ class GrantModifiersTest {
 	private static final class Registry {
 		private final Object instance;
 
+		Registry(Object instance) { this.instance = instance; }
+
 		Registry() throws Exception {
 			var type = Class.forName("com.bencodez.mcperks.perk.GrantModifiers");
 			var constructor = type.getDeclaredConstructor();
@@ -277,10 +381,10 @@ class GrantModifiersTest {
 			method.invoke(instance, player);
 		}
 
-		void shutdown() throws Exception {
-			var method = instance.getClass().getDeclaredMethod("shutdown");
+		void shutdown(MCPerksMain plugin) throws Exception {
+			var method = instance.getClass().getDeclaredMethod("shutdown", MCPerksMain.class);
 			method.setAccessible(true);
-			method.invoke(instance);
+			method.invoke(instance, plugin);
 		}
 	}
 }

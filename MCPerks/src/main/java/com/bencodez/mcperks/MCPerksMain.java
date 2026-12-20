@@ -161,7 +161,11 @@ public class MCPerksMain extends AdvancedCorePlugin {
 	@Override
 	public void onUnLoad() {
 		beforeReload.forEach(Runnable::run);
-		OwnerTasks.shutdown(this);
+		try {
+			if (effectHandler != null) effectHandler.shutdownModifiers();
+		} finally {
+			OwnerTasks.shutdown(this);
+		}
 		getPerkHandler().clearQueue();
 		for (Perk perk : getPerkHandler().getActivePerks()) {
 			if (perk.isActive()) getMcperksServerData().saveOfflinePerk(perk);
@@ -175,7 +179,6 @@ public class MCPerksMain extends AdvancedCorePlugin {
 			}
 		}
 		HandlerList.unregisterAll(plugin);
-		if (effectHandler != null) effectHandler.shutdownModifiers();
 		plugin = null;
 	}
 

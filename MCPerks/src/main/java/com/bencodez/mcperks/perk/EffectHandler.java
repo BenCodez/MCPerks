@@ -39,7 +39,7 @@ public class EffectHandler implements Listener {
 	}
 
 	public void shutdownModifiers() {
-		grants.shutdown();
+		grants.shutdown(plugin);
 	}
 
 	// private HashMap<Effect, ArrayList<String>> effectedPlayers = new

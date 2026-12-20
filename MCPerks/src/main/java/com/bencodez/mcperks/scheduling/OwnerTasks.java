@@ -30,7 +30,14 @@ public final class OwnerTasks {
             try {
                 plugin.getServer().getPluginManager().registerEvent(PluginDisableEvent.class, scope,
                         EventPriority.LOWEST, (listener, event) -> {
-                            if (((PluginDisableEvent) event).getPlugin() == plugin) scope.stop();
+                            if (((PluginDisableEvent) event).getPlugin() != plugin) return;
+                            try {
+                                // The native disable event precedes onUnLoad and task cancellation.
+                                var effects = plugin.getEffectHandler();
+                                if (effects != null) effects.shutdownModifiers();
+                            } finally {
+                                scope.stop();
+                            }
                         }, plugin);
                 if (scope.isClosed() || !plugin.isEnabled()) {
                     scope.stop();
