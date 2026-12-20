@@ -149,7 +149,9 @@ public class ConfigPerks {
 
 	@SuppressWarnings("deprecation")
 	public String getPerkAddedToQue(String perk) {
-		return getData(perk).getString("Lang.PerkAddedToQue", Lang.getInstance().getPerkAddedToQue());
+		var config = getData(perk);
+		return config.getString("Lang.PerkAddedToQueue",
+				config.getString("Lang.PerkAddedToQue", Lang.getInstance().getPerkAddedToQue()));
 	}
 
 	@SuppressWarnings("unchecked")
@@ -159,7 +161,9 @@ public class ConfigPerks {
 
 	@SuppressWarnings("deprecation")
 	public String getPerkAlreayActive(String perk) {
-		return getData(perk).getString("Lang.PerkAlreayActive", Lang.getInstance().getPerkAlreayActive());
+		var config = getData(perk);
+		return config.getString("Lang.PerkAlreadyActive",
+				config.getString("Lang.PerkAlreayActive", Lang.getInstance().getPerkAlreayActive()));
 	}
 
 	private int durationSeconds(String perk, String path, int fallback) {
@@ -407,7 +411,14 @@ public class ConfigPerks {
 		}
 		ArrayList<Material> blocks = new ArrayList<Material>();
 		for (String str : list) {
-			blocks.add(Material.valueOf(str));
+			try {
+				blocks.add(Material.valueOf(str));
+			} catch (IllegalArgumentException unknown) {
+				plugin.getLogger().warning(perk + ".yml Blocks: skipping unavailable material " + str);
+			}
+		}
+		if (!list.isEmpty() && blocks.isEmpty()) {
+			throw new IllegalArgumentException(perk + ".yml Blocks has no supported materials");
 		}
 		return blocks;
 
@@ -484,11 +495,20 @@ public class ConfigPerks {
 		if (type.isEmpty()) {
 			return plugin.getPerkSystemType();
 		}
-		PerkSystemType perkType = PerkSystemType.getType(type);
-		if (perkType.equals(PerkSystemType.PERMISSION)) {
-			perkType.setPermissionRequired(getData(perk).getString("PerkTypePermission", ""));
+		if ("TOWNY".equalsIgnoreCase(type) && Bukkit.getPluginManager().getPlugin("Towny") == null) {
+			plugin.getLogger().severe("*** MCPerks WARNING *** " + perk
+					+ " requires Towny, which is missing. Its explicit TOWNY scope cannot be applied.");
+			throw new IllegalArgumentException("Towny required for explicit TOWNY scope in " + perk);
 		}
-		return perkType;
+		return PerkSystemType.getType(type);
+	}
+
+	public String getAudiencePermission(String perk) {
+		FileConfiguration data = getData(perk);
+		if ("PERMISSION".equalsIgnoreCase(data.getString("PerkType", ""))) {
+			return data.getString("PerkTypePermission", "").trim();
+		}
+		return plugin.getConfigFile().getData().getString("PerkSystemTypePermission", "").trim();
 	}
 
 	/**

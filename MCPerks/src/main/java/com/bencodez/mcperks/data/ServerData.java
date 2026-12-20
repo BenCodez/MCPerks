@@ -20,9 +20,14 @@ public class ServerData {
 		this.plugin = plugin;
 	}
 
-	public void addPerkHistory(String data) {
+	public synchronized void addPerkHistory(String data) {
+		if (!plugin.getConfigFile().getData().getBoolean("StorePerkHistory", false)) {
+			return;
+		}
 		String path = "PerkHistory." + plugin.getTimeChecker().getTime().getMonth().toString();
-		getData().set(path, getData().getStringList(path).add(data));
+		var entries = getData().getStringList(path);
+		entries.add(data);
+		getData().set(path, entries);
 		saveData();
 	}
 

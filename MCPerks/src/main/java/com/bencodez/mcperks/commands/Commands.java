@@ -123,7 +123,7 @@ public class Commands {
 			}
 			inv.openInventory(player);
 		} else {
-			sender.sendMessage(MessageAPI.colorize("Must be a player to do this"));
+			sender.sendMessage(MessageAPI.colorize(Lang.getInstance().getMustBePlayer()));
 		}
 	}
 
@@ -142,9 +142,9 @@ public class Commands {
 
 		for (CommandHandler cmdHandle : plugin.getCommands()) {
 			if (cmdHandle.hasPerm(sender) && requirePerms) {
-				unsorted.put("&3" + cmdHandle.getHelpLineCommand("/mcperks"), cmdHandle.getHelpLine("/mcperks"));
+				unsorted.put("&3" + cmdHandle.getHelpLineCommand("/mcperks"), cmdHandle.getHelpLine("/mcperks", Lang.getInstance().getHelpLine()));
 			} else {
-				unsorted.put(cmdHandle.getHelpLineCommand("/mcperks"), cmdHandle.getHelpLine("/mcperks"));
+				unsorted.put(cmdHandle.getHelpLineCommand("/mcperks"), cmdHandle.getHelpLine("/mcperks", Lang.getInstance().getHelpLine()));
 			}
 		}
 

@@ -254,6 +254,11 @@ public class Config extends YMLFile {
 		return new ArrayList<String>();
 	}
 
+	public void warnTownyFallback() {
+		plugin.getLogger().severe("*** MCPerks WARNING *** Towny is missing. TOWNY perks will affect ALL players "
+				+ "on the server. Install Towny or change the perk scope before allowing activations.");
+	}
+
 	public PerkSystemType getPerkSystemType() {
 		String type = getData().getString("PerkSystemType", "");
 		if (type.equals("")) {
@@ -265,7 +270,7 @@ public class Config extends YMLFile {
 		}
 		if (type.equalsIgnoreCase("towny")) {
 			if (Bukkit.getPluginManager().getPlugin("Towny") == null) {
-				plugin.getLogger().warning("Towny not found, switching to ALL perk system");
+				warnTownyFallback();
 				type = "ALL";
 			}
 		}

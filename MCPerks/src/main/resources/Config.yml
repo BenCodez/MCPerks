@@ -1,23 +1,21 @@
-# Config.yml
-# Welcome to MCPerks!
-# Perks are located in Perks folder
-# Permissions are mcperks.(filename) - filename without extenstion
+# MCPerks
+# Configure individual perks in Perks/<name>.yml. The activation permission
+# is MCPerks.<name> using the filename without its extension.
+# Back up your configuration before editing. Restart after changing storage or commands.
 
-# Debug levels:
-# NONE
-# INFO
-# EXTRA
+# --- Logging and storage ---
+# Choose NONE, INFO or EXTRA. Use EXTRA temporarily for troubleshooting.
 DebugLevel: NONE
 
 # Global block-break suppression while SNEAKING or NOT_SNEAKING.
-# An empty list disables suppression.
+# Leave Effects empty to disable suppression. Supported effect names are
+# TreeHarvest, AutoPlant, Fortune, Farmer, IncreaseMiningArea and VeinMining.
+# Break bonuses during right-click harvesting also respect suppression.
 PrecisionMode:
   Condition: SNEAKING
   Effects: []
 
-# Valid Options:
-# - SQLITE
-# - MYSQL
+# SQLITE stores player data locally. MYSQL uses the Database settings below.
 DataStorage: SQLITE
 
 # Log perks being activated
@@ -30,43 +28,46 @@ CreateBackups: false
 Database:
   Host: ''
   # Default port is 3306
-  Port: 3306 
+  Port: 3306
   Database: ''
   Username: ''
   Password: ''
   # Max number of connections
   MaxConnections: 1
 
-# Wether or not to load command aliases
+# --- Commands and activation ---
+# Register direct perk commands and their aliases at startup.
 LoadCommandAliases: true
 
-# If true only one perk can be activated at a time
-# If false, unlimited number of perks can be activated at a time
+# Queue requests while another perk is active. Set false for concurrent perks.
+# DuplicatePerksActive separately controls repeated activations of the same perk.
 PerkQue: true
 
-# If true, players can only see perks in /mcperks 
+# If true, players can only see perks in /mcperks
 # they have permission to
-# Default is True
 RequirePermToView: true
 
 # If true, GUI will stay open after activating a perk
 KeepGUIOpen: false
 
-# Load default perks
+# Copy bundled files only when the Perks directory is missing.
+# Existing directories and customized files are left alone.
 LoadDefaultPerks: true
 
-# Valid options
-# - ALL
-# - PLAYER
-# - TOWNY
-# - FACTIONS
-# - PERMISSION
+# --- Recipients ---
+# Individual files can override this with PerkType.
+# ALL         All eligible online players
+# PLAYER      The player who activates the perk
+# TOWNY       Members of that player's town. Without Towny the global scope becomes ALL.
+# FACTIONS    Members of that player's faction
+# PERMISSION  Players with the audience permission below
 PerkSystemType: 'ALL'
 
-# Permission if perksystemtype is permission
+# Replace this with a permission node before selecting PERMISSION.
+# This controls who receives the effects, separately from who may activate them.
 PerkSystemTypePermission: "Permission here"
 
-# If true, reactivating a perk will deactivate
+# Let a player click an active perk again to deactivate it.
 DisableOnClick: false
 
 # Deactivate perk on logout
@@ -75,13 +76,13 @@ DeactivateOnLogout: false
 # Enable if certain modifiers don't get removed
 ForceClearModifiers: false
 
-# List of disabled worlds on a global level
-# Does not work on all effects
-# Per perk options available
+# Prevent activation in these worlds. Individual effects may also check the
+# recipient's world. A per-perk DisabledWorlds list replaces this list, even if empty.
 DisabledWorlds: []
 
+# Optional decorative items for the perk menu. Slots start at zero.
 #PerkGUIExtraItems:
-#  Item1: 
+#  Item1:
 #    Material: STONE
 #    Amount: 1
 #    FillSlots:
@@ -95,10 +96,9 @@ DisabledWorlds: []
 #    - 7
 #    - 8
 
-# Global perk options
-# Add the following in any perk fine to override these
-
-# At how many seconds left a count should be broadcasted
+# --- Countdown and feedback ---
+# Send countdown messages this many seconds before expiry. Keep numeric entries quoted.
+# Individual perks can override CountDownTimes. BossBar settings are global.
 CountDownTimes:
 - '10'
 - '3'
@@ -109,7 +109,7 @@ CountDownTimes:
 BossBar:
   Enabled: false
   # Message to send
-  # Use %minutes% for minutes
+  # Use %perk%, %seconds%, %minutes% or %hours% for the name and remaining time.
   Message: '&a%perk% ends in %seconds% seconds'
   # Bar Colors:
   # https://hub.spigotmc.org/javadocs/spigot/org/bukkit/boss/BarColor.html
@@ -117,14 +117,12 @@ BossBar:
   # Bar Styles:
   # https://hub.spigotmc.org/javadocs/spigot/org/bukkit/boss/BarStyle.html
   Style: 'SOLID'
-  # Hide bossbar after 15 seconds
-  #HideInDelay: 15
+  # Optional delay before hiding the bar, in server ticks (20 per second).
+  # HideInDelay: 300
 
-  
-# CountDown, activation, and deactivation can have mutiple different effects
-# They execute reward files, see here what can be done:
-# https://github.com/Ben12345rocks/AdvancedCore/wiki/Rewards
-# https://github.com/Ben12345rocks/AdvancedCore/wiki/Reward-files
+
+# These AdvancedCore reward sections run at countdown, activation or expiration.
+# Keep Firework.Enabled false unless you want a firework at that event.
 CountDownEffect:
   Firework:
     Enabled: false
@@ -133,7 +131,7 @@ CountDownEffect:
     # https://hub.spigotmc.org/javadocs/bukkit/org/bukkit/DyeColor.html
     Colors:
     - BLUE
-    FadeOutColor: 
+    FadeOutColor:
     - RED
     Trail: true
     Flicker: true
@@ -141,7 +139,7 @@ CountDownEffect:
     # https://hub.spigotmc.org/javadocs/spigot/org/bukkit/FireworkEffect.Type.html
     Types:
     - BALL_LARGE
-    
+
 ActivationEffect:
   Firework:
     Enabled: false
@@ -150,7 +148,7 @@ ActivationEffect:
     # https://hub.spigotmc.org/javadocs/bukkit/org/bukkit/DyeColor.html
     Colors:
     - BLUE
-    FadeOutColor: 
+    FadeOutColor:
     - RED
     Trail: true
     Flicker: true
@@ -158,7 +156,7 @@ ActivationEffect:
     # https://hub.spigotmc.org/javadocs/spigot/org/bukkit/FireworkEffect.Type.html
     Types:
     - BALL_LARGE
-    
+
 DeactivationEffect:
   Firework:
     Enabled: false
@@ -167,7 +165,7 @@ DeactivationEffect:
     # https://hub.spigotmc.org/javadocs/bukkit/org/bukkit/DyeColor.html
     Colors:
     - BLUE
-    FadeOutColor: 
+    FadeOutColor:
     - RED
     Trail: true
     Flicker: true
@@ -175,38 +173,37 @@ DeactivationEffect:
     # https://hub.spigotmc.org/javadocs/spigot/org/bukkit/FireworkEffect.Type.html
     Types:
     - BALL_LARGE
-    
-# Give user MCPerks.Limit.1 to only have 1 active perk at a time
+
+# --- Limits and credits ---
+# Check MCPerks.Limit.<number> for a concurrent perk limit.
+# A perk file's Limit setting instead caps the number of uses per player.
 LimitPermission: false
 
-# If true, players need to be given an activation 
+# Require an available perk-specific or general activation credit.
 LimitActivations: false
 
-# Allow same perks to be active 
+# Allow the same perk to be active more than once.
 DuplicatePerksActive: false
 
-# Default Item lore
-# Can also put this in each perk file
-# to define specific messages for each perk in gui
-# PlaceHolders:
-# %Description% - Perk description
-# %HasPerm% - True/False
-# %CoolDownLeft% - Seconds left until cooldown over
-# %CoolDown% - Perk cooldown
+# --- Menu text ---
+# Override Lore in a perk file to customize its menu description.
+# %Description%, %HasPerm%, %Activations%, %PerkActivations%
+# %TimeLasts% (seconds), %TimeLastsMin%, %TimeLastsHour%, %TimeLeft%
+# %CoolDown% (configured duration), %CoolDownLeft% (remaining duration)
 Lore:
-  Available: 
+  Available:
   - '&aClick to activate perk'
   - '&aCoolDown:  %CoolDown%'
   - '&aDescription: %Description%'
-  Active: 
+  Active:
   - '&aCurrently active'
   - '&aTimeLeft: %TimeLeft%'
-  InCoolDown: 
+  InCoolDown:
   - '&aCoolDownLeft: %CoolDownLeft%'
-  LimitReached: 
+  LimitReached:
   - '&aPerk limit reached'
-  
-# Data is saved in ServerData.yml
+
+# Save activation history, including recipient IDs, in ServerData.yml.
 StorePerkHistory: false
 
 # Geyser/Bedrock player support

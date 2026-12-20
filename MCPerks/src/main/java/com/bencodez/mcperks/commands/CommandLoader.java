@@ -26,6 +26,7 @@ import com.bencodez.advancedcore.api.inventory.editgui.valuetypes.EditGUIValueSt
 import com.bencodez.advancedcore.api.item.ItemBuilder;
 import com.bencodez.advancedcore.api.placeholder.PlaceHolder;
 import com.bencodez.mcperks.MCPerksMain;
+import com.bencodez.mcperks.configs.Lang;
 import com.bencodez.mcperks.commands.executers.CommandAliases;
 import com.bencodez.mcperks.commands.executers.CommandPerkAliases;
 import com.bencodez.mcperks.commands.tabcompleter.AliasesTabCompleter;
@@ -155,7 +156,8 @@ public class CommandLoader {
 				MCPerksUser user = plugin.getMcperksUserManager().getMCPerksUser((Player) sender);
 				boolean setTo = !user.isUseBossBar();
 				user.setUseBossBar(setTo);
-				user.sendMessage("&cSetting using bossbar to " + setTo);
+				user.sendMessage(Lang.getInstance().getData().getString("BossBarToggle",
+						"&aPerk boss bar enabled: %enabled%"), "enabled", Boolean.toString(setTo));
 			}
 		});
 
@@ -165,8 +167,8 @@ public class CommandLoader {
 					@Override
 					public void execute(CommandSender sender, String[] args) {
 						plugin.reload();
-						sender.sendMessage(MessageAPI.colorize(
-								"&c" + plugin.getName() + " v" + plugin.getDescription().getVersion() + " reloaded!"));
+						sender.sendMessage(MessageAPI.colorize(Lang.getInstance().getData().getString("Reloaded",
+								"&aMCPerks configuration reloaded.")));
 					}
 				});
 
@@ -719,11 +721,13 @@ public class CommandLoader {
 					public void execute(CommandSender sender, String[] args) {
 						synchronized (activationsLock) {
 							MCPerksUser user = plugin.getMcperksUserManager().getMCPerksUser(args[1]);
-							user.addActivation(-Integer.parseInt(args[3]));
-							if (user.getActivations(args[2]) < 0) {
-								user.setActivations(args[2], 0);
+							int amount = Integer.parseInt(args[3]);
+							if (amount < 0) {
+								sendMessage(sender, "&cEnter a non-negative amount.");
+								return;
 							}
-							sendMessage(sender, "&cSet activations to " + user.getActivations());
+							user.setActivations(args[2], Math.max(0, user.getActivations(args[2]) - amount));
+							sendMessage(sender, "&cSet activations to " + user.getActivations(args[2]));
 						}
 					}
 				});

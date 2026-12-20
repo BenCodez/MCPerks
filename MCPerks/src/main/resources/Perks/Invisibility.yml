@@ -1,5 +1,6 @@
 # Apply invisibility to recipients.
 # Armor and held items may still be visible.
+# The potion has its own Duration. This instant perk has no active TimeLasts timer.
 Enabled: true
 # Each player must wait 24h between uses. Set to 30m for a shorter cooldown.
 CoolDown: 24h
