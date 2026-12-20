@@ -34,6 +34,7 @@ import com.bencodez.mcperks.commands.tabcompleter.MCPerksTabCompleter;
 import com.bencodez.mcperks.configs.Config;
 import com.bencodez.mcperks.configs.Lang;
 import com.bencodez.mcperks.data.ServerData;
+import com.bencodez.mcperks.listeners.AutoBlockRefillListener;
 import com.bencodez.mcperks.listeners.EffectListeners;
 import com.bencodez.mcperks.listeners.RightClickHarvest;
 import com.bencodez.mcperks.listeners.compatability.McMMOEvents;
@@ -136,6 +137,9 @@ public class MCPerksMain extends AdvancedCorePlugin {
 			plugin.debug("Loading mcMMO support");
 			pm.registerEvents(new McMMOEvents(this), this);
 		}
+		AutoBlockRefillListener refill = new AutoBlockRefillListener(this);
+		before.add(refill::reload);
+		pm.registerEvents(refill, this);
 
 		if (Bukkit.getPluginManager().getPlugin("RoseStacker") != null) {
 			plugin.debug("Loading RoseStacker support");

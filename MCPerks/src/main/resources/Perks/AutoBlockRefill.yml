@@ -1,0 +1,15 @@
+# Disabled example. Enable it before granting the perk.
+# On existing installs, copy to plugins/MCPerks/Perks/ and restart after enabling.
+# After a successful survival placement consumes the last item in either hand,
+# move one matching storage stack (including item metadata) into that hand.
+# WhitelistedBlocks and BlacklistedBlocks check the block. WhitelistedTools
+# and RequiredEnchants check the item. Example: WhitelistedBlocks: [STONE]
+Enabled: false
+TimeLasts: 60
+CoolDown: 86400
+Name: 'Auto Block Refill'
+Description: 'Refill your placement hand for %TimeLasts% seconds.'
+Effects:
+- 'AutoBlockRefill'
+Item:
+  Material: 'STONE'

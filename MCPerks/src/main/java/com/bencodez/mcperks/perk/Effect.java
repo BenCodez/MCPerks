@@ -95,6 +95,8 @@ public enum Effect {
 
 	AutoPickupItems,
 
+	AutoBlockRefill,
+
 	TreeHarvest,
 
 	AutoPlant,

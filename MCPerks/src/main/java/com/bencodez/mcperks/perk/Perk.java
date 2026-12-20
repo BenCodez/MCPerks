@@ -726,6 +726,9 @@ public class Perk {
 		return isEnabled;
 	}
 
+	/** Existing grant deadline in memory; does not fetch or modify user storage. */
+	public long getActiveDeadline() { return experation; }
+
 	public boolean isLastForever() {
 		if (getTime() < 0) {
 			return true;
