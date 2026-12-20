@@ -24,9 +24,13 @@ def fixture(directory):
     grant = (resources / "Perks/TempPermission.yml").read_text()
     (perks / "LiveGrant.yml").write_text(grant.replace("MCPerks.test", "live.temporary"))
     (directory / "eula.txt").write_text("eula=true\n")
+    # OfflinePlayer:PerkTester is the only whitelisted identity, never an operator.
+    (directory / "whitelist.json").write_text(
+        '[{"uuid":"a3fee217-77dc-343c-9975-9cf4c124f713","name":"PerkTester"}]')
     (directory / "server.properties").write_text("""server-ip=127.0.0.1
 server-port=25565
 online-mode=false
+white-list=true
 enforce-secure-profile=false
 network-compression-threshold=-1
 enable-rcon=false
@@ -35,6 +39,7 @@ spawn-protection=0
 view-distance=3
 simulation-distance=3
 level-type=minecraft:flat
+generator-settings={"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:grass_block","height":3}],"biome":"minecraft:plains"}
 difficulty=peaceful
 generate-structures=false
 """)
