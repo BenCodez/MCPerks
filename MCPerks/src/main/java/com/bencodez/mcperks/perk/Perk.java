@@ -404,7 +404,16 @@ public class Perk {
 		return new Perk(this);
 	}
 
+	public synchronized void suspendForRestart() {
+		if (!isActive()) return;
+		finish(activater, true);
+	}
+
 	public synchronized void deactivatePerk(MCPerksUser user) {
+		finish(user, false);
+	}
+
+	private void finish(MCPerksUser user, boolean restarting) {
 		setExperation(user, 0);
 		setActive(false);
 		// Main.plugin.getEffectHandler().deactivate(this);
@@ -414,6 +423,14 @@ public class Perk {
 			effect.removeEffect(plugin, this, getEffectedPlayers());
 		}
 
+		if (restarting) {
+			if (getBossBar() != null) getBossBar().hide();
+			return;
+		}
+		notifyDeactivation(user);
+	}
+
+	private void notifyDeactivation(MCPerksUser user) {
 		String msg = ConfigPerks.getInstance().getPerkDeactivated(perk).replace("%Perk%", getName());
 		// ArrayList<User> users = new ArrayList<User>();
 		boolean perkRewards = plugin.getRewardHandler().hasRewards(ConfigPerks.getInstance().getData(perk),
@@ -856,8 +873,8 @@ public class Perk {
 
 				@Override
 				public void run() {
-					if (isActive()) {
-						deactivatePerk(user);
+					synchronized (Perk.this) {
+						if (isActive()) deactivatePerk(user);
 					}
 				}
 			};
@@ -1031,5 +1048,4 @@ public class Perk {
 		}
 		return str;
 	}
-
 }

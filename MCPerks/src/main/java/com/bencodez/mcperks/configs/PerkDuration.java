@@ -75,4 +75,11 @@ public final class PerkDuration {
 		if (millis <= 0) return "0s";
 		return ParsedDuration.formatDuration(Math.max(1000, millis));
 	}
+
+	/** Return zero for expired records. Only the stored -1 sentinel is permanent. */
+	public static int remainingSeconds(long deadline, long now) {
+		if (deadline == -1) return -1;
+		if (deadline <= 0 || deadline <= now) return 0;
+		return (int) Math.min(Integer.MAX_VALUE, 1 + (deadline - now - 1) / 1000);
+	}
 }
