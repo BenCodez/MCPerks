@@ -1,6 +1,7 @@
 package com.bencodez.mcperks.commands.executers;
 
-import org.bukkit.ChatColor;
+import com.bencodez.mcperks.configs.Lang;
+import com.bencodez.simpleapi.messages.MessageAPI;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -38,7 +39,7 @@ public class CommandMCPerks implements CommandExecutor {
 		}
 
 		// invalid command
-		sender.sendMessage(ChatColor.RED + "No valid arguments, see /mcperks help!");
+		sender.sendMessage(MessageAPI.colorize(Lang.getInstance().getIncorrectCommandReply()));
 
 		return true;
 	}

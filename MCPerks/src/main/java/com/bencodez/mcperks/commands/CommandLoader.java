@@ -25,6 +25,7 @@ import com.bencodez.advancedcore.api.inventory.editgui.valuetypes.EditGUIValueNu
 import com.bencodez.advancedcore.api.item.ItemBuilder;
 import com.bencodez.advancedcore.api.placeholder.PlaceHolder;
 import com.bencodez.mcperks.MCPerksMain;
+import com.bencodez.mcperks.configs.Lang;
 import com.bencodez.mcperks.commands.executers.CommandAliases;
 import com.bencodez.mcperks.commands.executers.CommandPerkAliases;
 import com.bencodez.mcperks.commands.tabcompleter.AliasesTabCompleter;
@@ -153,7 +154,8 @@ public class CommandLoader {
 				MCPerksUser user = plugin.getMcperksUserManager().getMCPerksUser((Player) sender);
 				boolean setTo = !user.isUseBossBar();
 				user.setUseBossBar(setTo);
-				user.sendMessage("&cSetting using bossbar to " + setTo);
+				user.sendMessage(Lang.getInstance().getData().getString("BossBarToggle",
+						"&aPerk boss bar enabled: %enabled%"), "enabled", Boolean.toString(setTo));
 			}
 		});
 
@@ -163,8 +165,8 @@ public class CommandLoader {
 					@Override
 					public void execute(CommandSender sender, String[] args) {
 						plugin.reload();
-						sender.sendMessage(MessageAPI.colorize(
-								"&c" + plugin.getName() + " v" + plugin.getDescription().getVersion() + " reloaded!"));
+						sender.sendMessage(MessageAPI.colorize(Lang.getInstance().getData().getString("Reloaded",
+								"&aMCPerks configuration reloaded.")));
 					}
 				});
 

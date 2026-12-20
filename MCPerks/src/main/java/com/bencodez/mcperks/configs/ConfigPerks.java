@@ -149,7 +149,9 @@ public class ConfigPerks {
 
 	@SuppressWarnings("deprecation")
 	public String getPerkAddedToQue(String perk) {
-		return getData(perk).getString("Lang.PerkAddedToQue", Lang.getInstance().getPerkAddedToQue());
+		var config = getData(perk);
+		return config.getString("Lang.PerkAddedToQueue",
+				config.getString("Lang.PerkAddedToQue", Lang.getInstance().getPerkAddedToQue()));
 	}
 
 	@SuppressWarnings("unchecked")
@@ -159,7 +161,9 @@ public class ConfigPerks {
 
 	@SuppressWarnings("deprecation")
 	public String getPerkAlreayActive(String perk) {
-		return getData(perk).getString("Lang.PerkAlreayActive", Lang.getInstance().getPerkAlreayActive());
+		var config = getData(perk);
+		return config.getString("Lang.PerkAlreadyActive",
+				config.getString("Lang.PerkAlreayActive", Lang.getInstance().getPerkAlreayActive()));
 	}
 
 	private int durationSeconds(String perk, String path, int fallback) {

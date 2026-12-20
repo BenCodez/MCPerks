@@ -1,22 +1,37 @@
-#
-#
-#
+# MCPerks messages. Use & color codes. Keep placeholder spelling and capitalization.
+# Existing custom files are retained on upgrade.
 
-NoPermission: '&cSorry, you do not have permission to execute this command.'
-IncorrectCommandReply: '&cIncorrect command format. For help do /mcperks help'
-MustBePlayer: '&cYou must be a player to use this command'
+# Commands and help
+NoPermission: '&cYou do not have permission to use this command.'
+IncorrectCommandReply: '&cInvalid command. Use /mcperks help for available commands.'
+MustBePlayer: '&cYou must be a player to use this command.'
 HelpTitle: '&3&lMCPerks Help'
-HelpLine: '&3&l%Command% - &3%HelpMessage%'
-PerkActivated: '&6&l%Player% &3&lenacted %Perk% for the entire server!'
-PerkActivatedTimed: '&3&lThis effect will last for %TimeLasts% seconds.'
-PerkDeactivated: '&3&l%Perk% has been deactivated'
-PerkLimitReached: '&cPerk limited reached'
-PerkInCoolDown: '&cCooldown still in affect'
-PerkAlreayActive: '&cPerk already active'
-PerkAddedToQue: '&cPerk has been added to queue'
+HelpLine: '&3&l%Command% &7- &3%HelpMessage%'
+Reloaded: '&aMCPerks configuration reloaded.'
+BossBarToggle: '&aPerk boss bar enabled: %enabled%'
+
+# Menu title also accepts %Activations%.
 GUIName: 'MCPerks'
-CountDownTimer: '&a%countdown% seconds left until %perk% ends!'
-IgnoreEffect: '&aIgnoring perk effect'
+
+# Perk files can override these messages in their Lang section.
+# %Player% is the activator. Recipients depend on the configured scope.
+PerkActivated: '&6%Player% &3activated %Perk%!'
+# %TimeLasts% is in seconds. %TimeLastsMin% and %TimeLastsHour% are whole units.
+PerkActivatedTimed: '&3This perk lasts %TimeLasts% seconds.'
+PerkDeactivated: '&3%Perk% has ended.'
+PerkLimitReached: '&cYou have reached the activation limit for this perk.'
+# Use %cooldown% to include the remaining time.
+PerkInCoolDown: '&cThis perk is still on cooldown.'
+# Older files may still use PerkAlreayActive and PerkAddedToQue.
+PerkAlreadyActive: '&cThis perk is already active.'
+PerkAddedToQueue: '&aYour perk has been queued.'
+
+# Global feedback
+AlreadyQueued: '&cYou already have a perk queued.'
+CountDownTimer: '&a%countdown% seconds until %perk% ends!'
+IgnoreEffect: '&aYou are ignoring perk effects.'
+DisabledWorlds: '&cThis perk is disabled in your current world.'
+
+# Status placeholders
 PerkActivePlaceholder: 'Active'
 PerkInactivePlaceholder: 'Inactive'
-DisabledWorlds: 'Perk is disabled'
