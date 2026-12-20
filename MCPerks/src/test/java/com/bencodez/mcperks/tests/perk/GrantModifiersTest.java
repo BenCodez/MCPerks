@@ -1,4 +1,4 @@
-package com.bencodez.mcperks.perk;
+package com.bencodez.mcperks.tests.perk;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -15,6 +15,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.permissions.PermissionAttachment;
 import org.junit.jupiter.api.Test;
 
+import com.bencodez.mcperks.perk.Effect;
+import com.bencodez.mcperks.perk.Perk;
 import com.bencodez.mcperks.MCPerksMain;
 import com.bencodez.mcperks.configs.Config;
 import com.bencodez.mcperks.configs.ConfigPerks;
@@ -22,7 +24,7 @@ import com.bencodez.mcperks.version.VersionHandle;
 
 class GrantModifiersTest {
 	@Test
-	void loadingAndReloadingAnotherDefinitionDoesNotChangeExistingGrants() {
+	void loadingAndReloadingAnotherDefinitionDoesNotChangeExistingGrants() throws Exception {
 		try (var config = mockStatic(ConfigPerks.class)) {
 			ConfigPerks data = mock(ConfigPerks.class);
 			config.when(ConfigPerks::getInstance).thenReturn(data);
@@ -48,8 +50,8 @@ class GrantModifiersTest {
 			assertEquals(50, small.getIncreasePercent(Effect.Fortune));
 			assertEquals(75, small.getIncreasePercent(Effect.Farmer));
 			assertEquals(200, large.getIncreasePercent(Effect.Fortune));
-			assertEquals(Set.of("a", "b", "example.use"), small.temporaryPermissions());
-			assertEquals(Set.of("c"), large.temporaryPermissions());
+			assertEquals(Set.of("a", "b", "example.use"), nodes(small));
+			assertEquals(Set.of("c"), nodes(large));
 			when(data.getPerkEffects("typo")).thenReturn(new ArrayList<>(List.of("Fortun:50")));
 			assertThrows(IllegalArgumentException.class, () -> new Perk("typo"));
 			assertTrue(new Perk("empty").getEffects().isEmpty());
@@ -57,8 +59,8 @@ class GrantModifiersTest {
 	}
 
 	@Test
-	void overlappingNodesHaveIndependentLifetimes() {
-		GrantModifiers grants = new GrantModifiers();
+	void overlappingNodesHaveIndependentLifetimes() throws Exception {
+		var grants = new Registry();
 		MCPerksMain plugin = mock(MCPerksMain.class);
 		Player player = mock(Player.class);
 		when(player.getUniqueId()).thenReturn(UUID.randomUUID());
@@ -66,29 +68,29 @@ class GrantModifiersTest {
 		PermissionAttachment second = mock(PermissionAttachment.class);
 		when(player.addAttachment(plugin)).thenReturn(first, second);
 		Perk a = mock(Perk.class), b = mock(Perk.class);
-		when(a.temporaryPermissions()).thenReturn(Set.of("shared", "a"));
-		when(b.temporaryPermissions()).thenReturn(Set.of("shared", "b"));
-		grants.apply(plugin, player, a, Effect.TempPermission);
-		grants.apply(plugin, player, a, Effect.TempPermission);
-		grants.apply(plugin, player, b, Effect.TempPermission);
+		when(nodes(a)).thenReturn(Set.of("shared", "a"));
+		when(nodes(b)).thenReturn(Set.of("shared", "b"));
+		grants.change("apply", plugin, player, a, Effect.TempPermission);
+		grants.change("apply", plugin, player, a, Effect.TempPermission);
+		grants.change("apply", plugin, player, b, Effect.TempPermission);
 		verify(player, times(2)).addAttachment(plugin);
 		verify(first).setPermission("shared", true);
 		verify(second).setPermission("shared", true);
 		verify(second, never()).setPermission("a", true);
-		grants.release(plugin, player, a, Effect.TempPermission);
-		grants.release(plugin, player, a, Effect.TempPermission);
+		grants.change("release", plugin, player, a, Effect.TempPermission);
+		grants.change("release", plugin, player, a, Effect.TempPermission);
 		verify(first).remove();
 		verify(second, never()).remove();
 		grants.disconnect(player);
 		verify(second).remove();
 		when(b.modifiersSuspended(player.getUniqueId().toString())).thenReturn(true);
-		grants.apply(plugin, player, b, Effect.TempPermission);
+		grants.change("apply", plugin, player, b, Effect.TempPermission);
 		verify(player, times(2)).addAttachment(plugin);
 	}
 
 	@Test
-	void releasingOneGrantLeavesTheOtherAndForeignModifiersAlone() {
-		GrantModifiers grants = new GrantModifiers();
+	void releasingOneGrantLeavesTheOtherAndForeignModifiersAlone() throws Exception {
+		var grants = new Registry();
 		MCPerksMain plugin = mock(MCPerksMain.class);
 		Config config = mock(Config.class);
 		when(plugin.getConfigFile()).thenReturn(config);
@@ -105,17 +107,53 @@ class GrantModifiersTest {
 		Perk a = mock(Perk.class), b = mock(Perk.class);
 		when(a.getIncreasePercent(Effect.IncreaseLuck)).thenReturn(2.0);
 		when(b.getIncreasePercent(Effect.IncreaseLuck)).thenReturn(5.0);
-		grants.apply(plugin, player, a, Effect.IncreaseLuck);
-		grants.apply(plugin, player, b, Effect.IncreaseLuck);
+		grants.change("apply", plugin, player, a, Effect.IncreaseLuck);
+		grants.change("apply", plugin, player, b, Effect.IncreaseLuck);
 		when(target.getModifiers()).thenReturn(List.of(first, second, foreign));
-		grants.apply(plugin, player, b, Effect.IncreaseLuck);
+		grants.change("apply", plugin, player, b, Effect.IncreaseLuck);
 		verify(target).addModifier(first);
 		verify(target).addModifier(second);
-		grants.release(plugin, player, a, Effect.IncreaseLuck);
+		grants.change("release", plugin, player, a, Effect.IncreaseLuck);
 		verify(target).removeModifier(first);
 		verify(target, never()).removeModifier(second);
 		grants.shutdown();
 		verify(target).removeModifier(second);
 		verify(target, never()).removeModifier(foreign);
+	}
+
+	@SuppressWarnings("unchecked")
+	private static Set<String> nodes(Perk perk) throws Exception {
+		var method = Perk.class.getDeclaredMethod("temporaryPermissions");
+		method.setAccessible(true);
+		return (Set<String>) method.invoke(perk);
+	}
+
+	private static final class Registry {
+		private final Object instance;
+
+		Registry() throws Exception {
+			var type = Class.forName("com.bencodez.mcperks.perk.GrantModifiers");
+			var constructor = type.getDeclaredConstructor();
+			constructor.setAccessible(true);
+			instance = constructor.newInstance();
+		}
+
+		void change(String action, MCPerksMain plugin, Player player, Perk grant, Effect effect) throws Exception {
+			var method = instance.getClass().getDeclaredMethod(action, MCPerksMain.class, Player.class, Perk.class, Effect.class);
+			method.setAccessible(true);
+			method.invoke(instance, plugin, player, grant, effect);
+		}
+
+		void disconnect(Player player) throws Exception {
+			var method = instance.getClass().getDeclaredMethod("disconnect", Player.class);
+			method.setAccessible(true);
+			method.invoke(instance, player);
+		}
+
+		void shutdown() throws Exception {
+			var method = instance.getClass().getDeclaredMethod("shutdown");
+			method.setAccessible(true);
+			method.invoke(instance);
+		}
 	}
 }

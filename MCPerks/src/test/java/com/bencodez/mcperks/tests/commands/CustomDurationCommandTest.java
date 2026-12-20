@@ -1,4 +1,4 @@
-package com.bencodez.mcperks.commands;
+package com.bencodez.mcperks.tests.commands;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -6,20 +6,22 @@ import static org.mockito.Mockito.*;
 import org.bukkit.command.CommandSender;
 import org.junit.jupiter.api.Test;
 
+import com.bencodez.advancedcore.api.command.CommandHandler;
+import com.bencodez.mcperks.commands.CommandLoader;
 import com.bencodez.mcperks.MCPerksMain;
 import com.bencodez.mcperks.perk.Perk;
 
 class CustomDurationCommandTest {
 	@Test
-	void bothCommandsForwardCustomAndLegacyDurationsAndRejectInvalidValues() {
+	void bothCommandsForwardCustomAndLegacyDurationsAndRejectInvalidValues() throws Exception {
 		MCPerksMain plugin = mock(MCPerksMain.class, RETURNS_DEEP_STUBS);
 		Perk perk = mock(Perk.class);
 		when(plugin.getPerkHandler().getPerk("Fortune")).thenReturn(perk);
 		CommandLoader loader = new CommandLoader(plugin);
 		loader.loadTabComplete();
 		CommandSender sender = mock(CommandSender.class);
-		var full = loader.durationCommand(null);
-		var shortcut = loader.durationCommand("Fortune");
+		var full = durationCommand(loader, null);
+		var shortcut = durationCommand(loader, "Fortune");
 		assertTrue(full.argsMatch("2h17m", 3));
 		assertTrue(shortcut.argsMatch("90", 2));
 		full.execute(sender, new String[] { "ActivatePerk", "Ben", "Fortune", "2h17m" });
@@ -33,5 +35,11 @@ class CustomDurationCommandTest {
 		}
 		verify(perk, times(3)).forcePerk(anyString(), anyInt());
 		verify(perk, never()).forcePerk(anyString());
+	}
+
+	private static CommandHandler durationCommand(CommandLoader loader, String shortcut) throws Exception {
+		var method = CommandLoader.class.getDeclaredMethod("durationCommand", String.class);
+		method.setAccessible(true);
+		return (CommandHandler) method.invoke(loader, shortcut);
 	}
 }
