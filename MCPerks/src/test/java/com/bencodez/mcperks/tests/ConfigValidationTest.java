@@ -49,4 +49,21 @@ class ConfigValidationTest {
 		inspect.invoke(null, files, issues, (java.util.function.Predicate<String>) name -> true);
 		assertTrue(issues.isEmpty(), issues.toString());
 	}
+
+	@Test
+	void acceptsTheSameEnchantmentKeysAsVeinMining() throws Exception {
+		var method = ConfigValidation.class.getDeclaredMethod("knownEnchant", String.class, boolean.class,
+				java.util.function.Predicate.class);
+		method.setAccessible(true);
+		java.util.function.Predicate<org.bukkit.NamespacedKey> lookup = key ->
+				key.toString().equals("minecraft:fortune") || key.toString().equals("custom:ore_bonus");
+		for (String valid : java.util.List.of("fortune", "minecraft:fortune", "custom:ore_bonus")) {
+			assertEquals(true, method.invoke(null, valid, true, lookup));
+		}
+		assertEquals(false, method.invoke(null, "minecraft:fortune", false, lookup));
+		assertEquals(true, method.invoke(null, "fortune", false, lookup));
+		for (String invalid : java.util.List.of("minecraft:unknown", "bad key", "a:b:c")) {
+			assertEquals(false, method.invoke(null, invalid, true, lookup));
+		}
+	}
 }

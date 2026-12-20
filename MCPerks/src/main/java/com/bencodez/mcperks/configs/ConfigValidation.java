@@ -172,8 +172,13 @@ public final class ConfigValidation {
 			problems.add("Item.Material: unknown menu material");
 		}
 		if (yaml.contains("Effects") && !yaml.isList("Effects")) problems.add("Effects: expected a list");
+		boolean veinMining = false;
+		boolean needsBareKeys = false;
 		for (String line : yaml.getStringList("Effects")) {
 			Effect effect = Effect.fromString(line.split(":", 2)[0]);
+			if (effect == Effect.VeinMining) veinMining = true;
+			if (effect != null && effect.isEffect(Effect.AutoPlant, Effect.TreeHarvest, Effect.IncreaseMiningArea,
+					Effect.AutoBlockRefill, Effect.RightClickHarvest)) needsBareKeys = true;
 			if (effect == null) problems.add("Effects: unknown effect " + line.split(":", 2)[0]);
 			if (effect != null && effect.isEffect(Effect.RandomToolRepair, Effect.ToolRepair, Effect.RandomArmorRepair,
 					Effect.ArmorRepair, Effect.RandomAllRepair, Effect.AllRepair) && line.contains(":")) {
@@ -208,12 +213,18 @@ public final class ConfigValidation {
 		var enchants = yaml.getConfigurationSection("RequiredEnchants");
 		if (enchants != null) for (String enchant : enchants.getKeys(false)) {
 			try {
-				if (Enchantment.getByKey(NamespacedKey.minecraft(enchant)) == null || !enchants.isInt(enchant)) {
+				if (!knownEnchant(enchant, veinMining && !needsBareKeys, key -> Enchantment.getByKey(key) != null) || !enchants.isInt(enchant)) {
 					problems.add("RequiredEnchants." + enchant + ": check name and level");
 				}
 			} catch (IllegalArgumentException invalid) {
 				problems.add("RequiredEnchants: invalid enchantment key");
 			}
 		}
+	}
+
+	private static boolean knownEnchant(String name, boolean namespaced, Predicate<NamespacedKey> lookup) {
+		if (!namespaced && name.contains(":")) return false;
+		NamespacedKey key = NamespacedKey.fromString(name);
+		return key != null && lookup.test(key);
 	}
 }
