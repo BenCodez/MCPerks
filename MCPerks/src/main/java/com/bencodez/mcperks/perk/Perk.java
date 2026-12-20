@@ -251,11 +251,11 @@ public class Perk {
 			effects.add(effect);
 		}
 
-		veinOptions = effects.contains(Effect.VeinMining)
-				? VeinOptions.read(ConfigPerks.getInstance().getData(perk)) : null;
 		disabledWorlds = ConfigPerks.getInstance().getPerkDisabledWorlds(perk);
 		whitelistedBlocks = ConfigPerks.getInstance().getPerkWhiteListedBlocks(perk);
 		blacklistedBlocks = ConfigPerks.getInstance().getPerkBlackListedBlocks(perk);
+		veinOptions = effects.contains(Effect.VeinMining)
+				? VeinOptions.read(ConfigPerks.getInstance().getData(perk)) : null;
 		onlyGiveOnce = ConfigPerks.getInstance().getOnlyGiveOnce(perk);
 		disableCommands = ConfigPerks.getInstance().getDisableCommands(perk);
 

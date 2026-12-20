@@ -118,6 +118,7 @@ final class VeinMining {
             Perk definition = definition(active, admitted);
             if (definition == null || !definition.hasEffect(Effect.VeinMining)
                     || !definition.isNotInDisabledWorld(player.getWorld().getName())) continue;
+            if (plugin.getConfigFile().getPrecisionSuppressedEffects(player.isSneaking()).contains(Effect.VeinMining)) return;
             VeinOptions options = definition.getVeinOptions();
             if (options.blocks() <= 1 || !options.allows(ore, tool.getType())
                     || !allowsMining(definition, ore, tool)) continue;

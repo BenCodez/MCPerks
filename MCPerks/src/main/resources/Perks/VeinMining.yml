@@ -9,6 +9,8 @@ Effects:
 - 'VeinMining'
 Item:
   Material: 'DIAMOND_PICKAXE'
+# Add VeinMining to PrecisionMode.Effects in Config.yml to suppress it
+# under the selected sneak condition. Placed metadata lasts only this session.
 VeinMining:
   # Includes the block the player originally breaks.
   MaxBlocks: 8

@@ -340,7 +340,15 @@ public class EffectListeners implements Listener {
 			}
 		}
 
-		veinMining.admit(event);
+		admitVein(event);
+	}
+
+	private void admitVein(BlockBreakEvent event) {
+		Player player = event.getPlayer();
+		if (!event.isCancelled() && plugin.getPerkHandler().effectActive(Effect.VeinMining,
+				player.getUniqueId().toString(), player.getWorld().getName())) {
+			veinMining.admit(event);
+		}
 	}
 
 	public void beginVeinReload() {

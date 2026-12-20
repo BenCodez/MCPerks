@@ -212,6 +212,23 @@ class VeinMiningTest {
     }
 
     @Test
+    void precisionAndPlacedOriginsPreventAdmission() throws Exception {
+        try (var fixture = new Fixture()) {
+            when(fixture.player.isSneaking()).thenReturn(true);
+            when(fixture.plugin.getConfigFile().getPrecisionSuppressedEffects(true))
+                    .thenReturn(java.util.Set.of(Effect.VeinMining));
+            fixture.admit();
+            assertTrue(fixture.tasks.isEmpty());
+            when(fixture.player.isSneaking()).thenReturn(false);
+            when(fixture.origin.hasMetadata("Placed")).thenReturn(true);
+            fixture.admit();
+            assertTrue(fixture.tasks.isEmpty());
+            when(fixture.origin.hasMetadata("Placed")).thenReturn(false);
+            fixture.start();
+        }
+    }
+
+    @Test
     void wrongTierPickaxeCannotStartTheVein() throws Exception {
         try (var fixture = new Fixture()) {
             ItemStack woodenPickaxe = mock(ItemStack.class);
@@ -361,6 +378,7 @@ class VeinMiningTest {
             when(plugin.getPerkHandler()).thenReturn(handler);
             active.add(perk);
             when(handler.getActivePerks()).thenReturn(active);
+            when(handler.effectActive(Effect.VeinMining, id.toString(), "world")).thenReturn(true);
             when(handler.getPerk("miner")).thenReturn(perk);
             when(perk.getPerk()).thenReturn("miner");
             when(perk.hasEffect(Effect.VeinMining)).thenReturn(true);
@@ -392,12 +410,9 @@ class VeinMiningTest {
         }
 
         void admit() throws Exception {
-            var field = EffectListeners.class.getDeclaredField("veinMining");
-            field.setAccessible(true);
-            Object veinMining = field.get(listener);
-            Method admit = veinMining.getClass().getDeclaredMethod("admit", BlockBreakEvent.class);
+            Method admit = EffectListeners.class.getDeclaredMethod("admitVein", BlockBreakEvent.class);
             admit.setAccessible(true);
-            admit.invoke(veinMining, event);
+            admit.invoke(listener, event);
         }
 
         void start() throws Exception {
