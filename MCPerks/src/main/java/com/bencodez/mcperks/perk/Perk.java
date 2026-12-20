@@ -562,7 +562,7 @@ public class Perk {
 	private final Set<String> pendingCommands = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
 	void deferOfflineCommands() {
-		if (!effects.contains(Effect.Commands)) return;
+		if (!effects.contains(Effect.Commands) || disableCommands.isEmpty()) return;
 		for (String id : restartRecipients()) {
 			if (suspended.contains(id) || Bukkit.getPlayer(UUID.fromString(id)) == null) pendingCommands.add(id);
 		}
@@ -605,6 +605,20 @@ public class Perk {
 	 */
 	public ArrayList<String> getEffectedPlayers() {
 		return effectedPlayers;
+	}
+
+	// Restoration skips one-shot actions once. Timers and later joins use the full definition.
+	private List<Effect> restorationEffects;
+
+	void setRestorationEffects(List<Effect> effects) {
+		restorationEffects = effects;
+	}
+
+	List<Effect> nextActivationEffects() {
+		if (restorationEffects == null) return getEffects();
+		List<Effect> initial = restorationEffects;
+		restorationEffects = null;
+		return initial;
 	}
 
 	public ArrayList<Effect> getEffects() {

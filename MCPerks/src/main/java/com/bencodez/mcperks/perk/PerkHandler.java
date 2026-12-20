@@ -779,7 +779,7 @@ public class PerkHandler {
 		if (grant.getDisableCommands().isEmpty()) ongoing.removeIf(effect -> effect == Effect.Commands);
 		ongoing.removeAll(java.util.List.of(Effect.GlobalCommands, Effect.Rewards,
 				Effect.HealAll, Effect.CureHunger, Effect.CureSpells));
-		grant.setEffects(ongoing);
+		grant.setRestorationEffects(ongoing);
 		return seconds;
 	}
 }

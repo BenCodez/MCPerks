@@ -46,7 +46,7 @@ public class EffectHandler implements Listener {
 			.synchronizedList(new ArrayList<PlayerInteractEvent>());
 
 	public void activate(Perk perk, MCPerksUser user) {
-		for (Effect effect : perk.getEffects()) {
+		for (Effect effect : perk.nextActivationEffects()) {
 			effect.runEffect(plugin, perk, user, perk.getEffectedPlayers());
 		}
 		if (!perk.isTimed() && !perk.isLastForever()) {
