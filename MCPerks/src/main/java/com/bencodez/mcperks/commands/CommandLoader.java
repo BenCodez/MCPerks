@@ -22,6 +22,7 @@ import com.bencodez.advancedcore.api.inventory.editgui.EditGUIButton;
 import com.bencodez.advancedcore.api.inventory.editgui.valuetypes.EditGUIValueBoolean;
 import com.bencodez.advancedcore.api.inventory.editgui.valuetypes.EditGUIValueList;
 import com.bencodez.advancedcore.api.inventory.editgui.valuetypes.EditGUIValueNumber;
+import com.bencodez.advancedcore.api.inventory.editgui.valuetypes.EditGUIValueString;
 import com.bencodez.advancedcore.api.item.ItemBuilder;
 import com.bencodez.advancedcore.api.placeholder.PlaceHolder;
 import com.bencodez.mcperks.MCPerksMain;
@@ -30,6 +31,7 @@ import com.bencodez.mcperks.commands.executers.CommandAliases;
 import com.bencodez.mcperks.commands.executers.CommandPerkAliases;
 import com.bencodez.mcperks.commands.tabcompleter.AliasesTabCompleter;
 import com.bencodez.mcperks.configs.ConfigPerks;
+import com.bencodez.mcperks.configs.PerkDuration;
 import com.bencodez.mcperks.perk.Effect;
 import com.bencodez.mcperks.perk.Perk;
 import com.bencodez.mcperks.userapi.MCPerksUser;
@@ -432,15 +434,13 @@ public class CommandLoader {
 		});
 
 		plugin.getCommands()
-				.add(new CommandHandler(plugin, new String[] { "ActivatePerk", "(player)", "(perk)", "(number)" },
+				.add(new CommandHandler(plugin, new String[] { "ActivatePerk", "(player)", "(perk)", "(duration)" },
 						"MCPerks.ActivatePerkLength", "Forcefully Activate Perk with a set length") {
 
 					@Override
 					public void execute(CommandSender sender, String[] args) {
 						Perk perk = plugin.getPerkHandler().getPerk(args[2]);
-						perk.forcePerk(args[1], Integer.parseInt(args[3]));
-						sender.sendMessage("Forcefly activated perk " + perk.getPerk() + " for " + args[1] + " for "
-								+ args[3] + " seconds");
+						activateFor(sender, perk, args[1], args[3]);
 					}
 				});
 
@@ -759,16 +759,14 @@ public class CommandLoader {
 				}
 			});
 
-			plugin.getCommands().add(new CommandHandler(plugin, new String[] { perk.getPerk(), "(player)", "(number)" },
+			plugin.getCommands().add(new CommandHandler(plugin, new String[] { perk.getPerk(), "(player)", "(duration)" },
 					"MCPerks.ActivatePerkLength", "Forcefully Activate Perk with a set length") {
 
 				@Override
 				public void execute(CommandSender sender, String[] args) {
 
 					Perk perk = plugin.getPerkHandler().getPerk(args[0]);
-					perk.forcePerk(args[1], Integer.parseInt(args[2]));
-					sender.sendMessage("Forcefully activated perk " + perk.getPerk() + " for " + args[1] + " for "
-							+ args[2] + " seconds");
+					activateFor(sender, perk, args[1], args[2]);
 				}
 			});
 		}
@@ -796,6 +794,8 @@ public class CommandLoader {
 	}
 
 	public void loadTabComplete() {
+		// SimpleAPI needs the placeholder registered to match arbitrary durations.
+		TabCompleteHandler.getInstance().addTabCompleteOption("(duration)", new ArrayList<String>());
 		TabCompleteHandler.getInstance().addTabCompleteOption(
 				new TabCompleteHandle("(Perk)", ArrayUtils.convert(plugin.getPerkHandler().getLoadedPerks().keySet())) {
 
@@ -810,6 +810,50 @@ public class CommandLoader {
 					}
 				});
 
+	}
+
+	private void activateFor(CommandSender sender, Perk perk, String target, String raw) {
+		if (perk == null) {
+			sender.sendMessage("Unknown perk.");
+			return;
+		}
+		int seconds;
+		try {
+			seconds = PerkDuration.seconds(raw);
+			if (seconds <= 0) throw new IllegalArgumentException();
+		} catch (IllegalArgumentException | ArithmeticException invalid) {
+			sender.sendMessage("Enter a positive duration such as 90, 30s or 1h30m.");
+			return;
+		}
+		perk.forcePerk(target, seconds);
+		sender.sendMessage("Requested " + perk.getPerk() + " for " + target + " for " + seconds + " seconds.");
+	}
+
+	private EditGUIValueString durationEditor(String key, int seconds, Perk definition) {
+		var editor = new EditGUIValueString(key, Integer.toString(seconds)) {
+			@Override
+			public void setValue(Player player, String value) {
+				String name = definition.getPerk();
+				if (!player.hasPermission("MCPerks.Edit") || plugin.getPerkHandler().getPerk(name) != definition) {
+					player.sendMessage("Reopen the editor before changing this perk.");
+					return;
+				}
+				try {
+					int parsed = PerkDuration.seconds(value);
+					if (parsed < 0 && !(parsed == -1 && key.equals("TimeLasts"))) {
+						throw new IllegalArgumentException();
+					}
+				} catch (IllegalArgumentException | ArithmeticException invalid) {
+					player.sendMessage("Invalid duration. Use seconds or a value like 1h30m.");
+					return;
+				}
+				ConfigPerks.getInstance().set(name, key, value.trim());
+				plugin.reload();
+				openPerkEdit(player, name);
+			}
+		};
+		editor.addLore("Enter seconds or a duration such as 1h30m");
+		return editor;
 	}
 
 	public void openPerkEdit(Player player, final String perk) {
@@ -839,31 +883,11 @@ public class CommandLoader {
 				}.addLore("Set perk priority")));
 
 		inv.addButton(new EditGUIButton(new ItemBuilder(Material.DIAMOND_SWORD),
-				new EditGUIValueNumber("TimeLasts", p.getTime()) {
-
-					@Override
-					public void setValue(Player player, Number value) {
-						ConfigPerks.getInstance().set(perk, getKey(), value.intValue());
-						plugin.reload();
-						openPerkEdit(player, perk);
-					}
-				}.addLore("Set perk time lasts")));
-
+				durationEditor("TimeLasts", p.getTime(), p)));
 		inv.addButton(new EditGUIButton(new ItemBuilder(Material.DIAMOND_SWORD),
-				new EditGUIValueNumber("CoolDown", p.getCoolDown()) {
+				durationEditor("CoolDown", p.getCoolDown(), p)));
 
-					@Override
-					public void setValue(Player player, Number value) {
-						ConfigPerks.getInstance().set(perk, getKey(), value.intValue());
-						plugin.reload();
-						openPerkEdit(player, perk);
-					}
-				}.addLore("Set perk cooldown")));
-
-		ArrayList<String> effects = new ArrayList<String>();
-		for (Effect e : p.getEffects()) {
-			effects.add(e.toString());
-		}
+		ArrayList<String> effects = ConfigPerks.getInstance().getPerkEffects(perk);
 		inv.addButton(
 				new EditGUIButton(new ItemBuilder(Material.DIAMOND_SWORD), new EditGUIValueList("Effects", effects) {
 

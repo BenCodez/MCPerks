@@ -3,8 +3,6 @@
  */
 package com.bencodez.mcperks.perk;
 
-import java.time.Duration;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
@@ -31,6 +29,7 @@ import com.bencodez.advancedcore.api.misc.effects.BossBar;
 import com.bencodez.advancedcore.api.rewards.RewardBuilder;
 import com.bencodez.mcperks.MCPerksMain;
 import com.bencodez.mcperks.configs.ConfigPerks;
+import com.bencodez.mcperks.configs.PerkDuration;
 import com.bencodez.mcperks.configs.Lang;
 import com.bencodez.mcperks.userapi.MCPerksUser;
 import com.bencodez.simpleapi.array.ArrayUtils;
@@ -76,7 +75,8 @@ public class Perk {
 
 	private ArrayList<Effect> effects = new ArrayList<Effect>();
 
-	private boolean active;
+	private volatile boolean active;
+	private final java.util.EnumMap<Effect, Long> repairIntervals = new java.util.EnumMap<>(Effect.class);
 
 	private volatile long experation;
 
@@ -172,6 +172,7 @@ public class Perk {
 		limit = perk.limit;
 		isEnabled = perk.isEnabled;
 		effects = perk.effects;
+		repairIntervals.putAll(perk.repairIntervals);
 		active = perk.active;
 		experation = perk.experation;
 		specialDrops = perk.specialDrops;
@@ -253,7 +254,11 @@ public class Perk {
 		for (String effectLine : ConfigPerks.getInstance().getPerkEffects(perk)) {
 			String[] data = effectLine.split(":");
 			Effect effect = Effect.fromString(data[0]);
-			if (data.length > 1) {
+			if (effect != null && effect.isEffect(Effect.RandomToolRepair, Effect.ToolRepair,
+					Effect.RandomArmorRepair, Effect.ArmorRepair, Effect.RandomAllRepair, Effect.AllRepair)) {
+				repairIntervals.put(effect, data.length == 1 ? 1000L
+						: PerkDuration.repairMillis(effectLine.substring(effectLine.indexOf(':') + 1)));
+			} else if (data.length > 1) {
 				if (MessageAPI.isDouble(data[1])) {
 					effect.setModifier(Double.valueOf(data[1]));
 					if (effect.usesModifier() && effect.usesIncreasePercentage()) {
@@ -408,21 +413,37 @@ public class Perk {
 		return new Perk(this);
 	}
 
+	public synchronized void suspendForRestart() {
+		if (!isActive()) return;
+		finish(activater, true);
+	}
+
 	public synchronized void deactivatePerk(MCPerksUser user) {
+		finish(user, false);
+	}
+
+	private void finish(MCPerksUser user, boolean restarting) {
 		setExperation(user, 0);
 		setActive(false);
 		// Main.plugin.getEffectHandler().deactivate(this);
 		MCPerksMain.plugin
 				.debug("Perk '" + getPerk() + "' deactivated for " + ArrayUtils.makeStringList(getEffectedPlayers()));
+		ArrayList<String> cleanup = new ArrayList<>(restartRecipients());
 		for (Effect effect : getEffects()) {
-			effect.removeEffect(plugin, this, getEffectedPlayers());
+			// World changes can enable flight even for passive-only recipients.
+			effect.removeEffect(plugin, this, effect == Effect.Fly ? allRecipients() : cleanup);
 		}
 
+		if (!restarting) notifyDeactivation(user);
+		else if (getBossBar() != null) getBossBar().hide();
+	}
+
+	private void notifyDeactivation(MCPerksUser user) {
 		String msg = ConfigPerks.getInstance().getPerkDeactivated(perk).replace("%Perk%", getName());
 		// ArrayList<User> users = new ArrayList<User>();
 		boolean perkRewards = plugin.getRewardHandler().hasRewards(ConfigPerks.getInstance().getData(perk),
 				ConfigPerks.getInstance().getDeactivationEffect());
-		for (String uuid : getEffectedPlayers()) {
+		for (String uuid : dispatchRecipients()) {
 			MCPerksUser u = plugin.getMcperksUserManager().getMCPerksUser(UUID.fromString(uuid));
 			if (!msg.isEmpty()) {
 				u.sendMessage(msg);
@@ -509,6 +530,89 @@ public class Perk {
 		return bossBar;
 	}
 
+	// Keep recipients for expiry cleanup even if they lose eligibility on reconnect.
+	private final java.util.Set<String> suspended = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+	public void setModifiersSuspended(String id, boolean suspend) {
+		if (suspend) {
+			if (effectedPlayers.contains(id)) {
+				suspended.add(id);
+				effectedPlayers.remove(id);
+			}
+		} else if (suspended.remove(id) && !effectedPlayers.contains(id)) {
+			effectedPlayers.add(id);
+		}
+	}
+
+	// OnlyGiveOnce limits dispatch, not membership in the passive listener audience.
+	private Set<String> originalRecipients;
+
+	public boolean receivedActivation(String id) {
+		return originalRecipients == null || originalRecipients.contains(id);
+	}
+
+	ArrayList<String> dispatchRecipients() {
+		if (originalRecipients == null) return effectedPlayers;
+		ArrayList<String> recipients = new ArrayList<>(effectedPlayers);
+		recipients.retainAll(originalRecipients);
+		return recipients;
+	}
+
+	public List<String> restartRecipients() {
+		return originalRecipients == null ? allRecipients() : new ArrayList<>(originalRecipients);
+	}
+
+	private ArrayList<String> allRecipients() {
+		Set<String> recipients = new HashSet<>(effectedPlayers);
+		recipients.addAll(suspended);
+		return new ArrayList<>(recipients);
+	}
+
+	void restoreRecipients(List<String> saved) {
+		Set<String> previous = new HashSet<>();
+		for (String id : saved) {
+			try {
+				previous.add(UUID.fromString(id).toString());
+			} catch (IllegalArgumentException invalid) {
+				// Ignore malformed entries without expanding the original audience.
+			}
+		}
+		if (perkType != PerkSystemType.ALL && perkType != PerkSystemType.PERMISSION) {
+			previous.retainAll(effectedPlayers);
+			effectedPlayers.retainAll(previous);
+		}
+		originalRecipients = new HashSet<>(previous);
+		previous.removeAll(effectedPlayers);
+		// Towny and Factions supply their full membership during activation. Never
+		// restore former members merely because their UUID was saved before restart.
+		if (perkType == PerkSystemType.ALL || perkType == PerkSystemType.PERMISSION) {
+			suspended.addAll(previous);
+		}
+	}
+
+	public boolean modifiersSuspended(String id) {
+		return suspended.contains(id);
+	}
+
+	private final Set<String> pendingCommands = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+	void deferOfflineCommands() {
+		if (!effects.contains(Effect.Commands) || disableCommands.isEmpty()) return;
+		for (String id : restartRecipients()) {
+			if (suspended.contains(id) || Bukkit.getPlayer(UUID.fromString(id)) == null) pendingCommands.add(id);
+		}
+	}
+
+	public void resumePairedCommands(Player player, boolean audienceAllowed) {
+		String id = player.getUniqueId().toString();
+		if (!pendingCommands.contains(id) || !isActive()) return;
+		if (perkType == PerkSystemType.PERMISSION && !audienceAllowed) return;
+		if (!effectedPlayers.contains(id) || plugin.getMcperksUserManager().getMCPerksUser(player).isIgnorePerkEffects()) return;
+		if (pendingCommands.remove(id)) {
+			Effect.Commands.runEffect(plugin, this, null, new ArrayList<>(List.of(id)));
+		}
+	}
+
 	public ArrayList<String> getCommands() {
 		return commands;
 	}
@@ -536,6 +640,20 @@ public class Perk {
 	 */
 	public ArrayList<String> getEffectedPlayers() {
 		return effectedPlayers;
+	}
+
+	// Restoration skips one-shot actions once. Timers and later joins use the full definition.
+	private List<Effect> restorationEffects;
+
+	void setRestorationEffects(List<Effect> effects) {
+		restorationEffects = effects;
+	}
+
+	List<Effect> nextActivationEffects() {
+		if (restorationEffects == null) return getEffects();
+		List<Effect> initial = restorationEffects;
+		restorationEffects = null;
+		return initial;
 	}
 
 	public ArrayList<Effect> getEffects() {
@@ -572,6 +690,8 @@ public class Perk {
 	 * @return the increase percent
 	 */
 	public double getIncreasePercent(Effect effect) {
+		Long interval = repairIntervals.get(effect);
+		if (interval != null) return interval;
 		for (Effect eff : effects) {
 			if (eff.isEffect(effect)) {
 				return eff.getModifier();
@@ -607,22 +727,11 @@ public class Perk {
 		}
 
 		long left = getExperation(user) - Calendar.getInstance().getTime().getTime();
-		int seconds = (int) (left / 1000);
-		int min = seconds / 60;
-		int sec = seconds - min * 60;
-
 		long coolDownTime = user.getPerkCoolDown(this);
 		if (coolDownTime < MCPerksMain.plugin.getMcperksServerData().getData().getLong(getPerk() + ".CoolDown", 0)) {
 			coolDownTime = MCPerksMain.plugin.getMcperksServerData().getData().getLong(getPerk() + ".CoolDown");
 		}
 		long cooldown = coolDownTime - Calendar.getInstance().getTime().getTime();
-
-		Duration dur = Duration.of(cooldown, ChronoUnit.MILLIS);
-		int coolDownHours = (int) dur.toHours();
-		int coolDownMin = (int) dur.toMinutes() - coolDownHours * 60;
-		if (coolDownMin < 0) {
-			coolDownMin = coolDownMin * -1;
-		}
 
 		HashMap<String, String> placeholders = new HashMap<String, String>();
 		int timeLasts = getTime();
@@ -633,20 +742,9 @@ public class Perk {
 		placeholders.put("TimeLastsHour", "" + (timeLasts / 60 / 60));
 		placeholders.put("Description", getDescription());
 		placeholders.put("HasPerm", Boolean.toString(hasPerm));
-		placeholders.put("CoolDownLeft", "" + coolDownHours + " hours " + coolDownMin + " minutes");
-		if (!isLastForever()) {
-			placeholders.put("TimeLeft", "" + min + " minutes " + sec + " seconds");
-		} else {
-			placeholders.put("TimeLeft", "Forever");
-		}
-		int cooldownMin1 = getCoolDown() / 60;
-		int cooldownHour = cooldownMin1 / 60;
-		int cooldownMin = cooldownHour * 60 - cooldownMin1;
-		if (cooldownMin < 0) {
-			cooldownMin = cooldownMin * -1;
-		}
-		placeholders.put("CoolDown", "" + cooldownHour + " Hours " + cooldownMin + " Minutes");
-		// lore = Utils.getInstance().replacePlaceStringList(lore, "", "");
+		placeholders.put("CoolDownLeft", PerkDuration.display(cooldown));
+		placeholders.put("TimeLeft", isLastForever() ? "Forever" : PerkDuration.display(left));
+		placeholders.put("CoolDown", PerkDuration.display(getCoolDown() * 1000L));
 
 		lore = PlaceholderUtils.replacePlaceHolder(lore, placeholders);
 		return ArrayUtils.convert(lore);
@@ -836,11 +934,7 @@ public class Perk {
 			coolDownTime = plugin.getMcperksServerData().getData().getLong(perk + ".CoolDown");
 		}
 		long cooldown = coolDownTime - Calendar.getInstance().getTime().getTime();
-		Duration dur = Duration.of(cooldown, ChronoUnit.MILLIS);
-		int coolDownHours = (int) dur.toHours();
-		int coolDownMin = (int) dur.toMinutes() - coolDownHours * 60;
-
-		String coolDown = coolDownHours + " hours " + coolDownMin + " minutes";
+		String coolDown = PerkDuration.display(cooldown);
 
 		if (!checkCoolDown(user)) {
 			user.sendMessage(ConfigPerks.getInstance().getPerkInCoolDown(perk), "cooldown", coolDown);
@@ -914,8 +1008,8 @@ public class Perk {
 
 				@Override
 				public void run() {
-					if (isActive()) {
-						deactivatePerk(user);
+					synchronized (Perk.this) {
+						if (isActive()) deactivatePerk(user);
 					}
 				}
 			};
@@ -1085,9 +1179,8 @@ public class Perk {
 	public String listEffects() {
 		String str = "";
 		for (Effect effect : getEffects()) {
-			str += effect.toString() + ":" + effect.getModifier() + " ";
+			str += effect.toString() + ":" + getIncreasePercent(effect) + " ";
 		}
 		return str;
 	}
-
 }

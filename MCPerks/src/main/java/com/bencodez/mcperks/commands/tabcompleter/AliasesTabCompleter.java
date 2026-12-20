@@ -76,8 +76,8 @@ public class AliasesTabCompleter implements TabCompleter {
 						if (!cmds.contains("False")) {
 							cmds.add("False");
 						}
-					} else if (cmdArgs[argNum].equalsIgnoreCase("(number)")) {
-
+					} else if (cmdArgs[argNum].equalsIgnoreCase("(number)") || cmdArgs[argNum].equalsIgnoreCase("(duration)")) {
+						// Free-form arguments have no suggestions.
 					} else if (!cmds.contains(cmdArgs[argNum])) {
 						cmds.add(cmdArgs[argNum]);
 					}

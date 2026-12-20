@@ -86,12 +86,12 @@ Item:
   Material: 'BREAD'
 
 # Unset countdown and firework settings inherit the server defaults.
-# Countdown entries are quoted numbers of seconds remaining, without a unit suffix.
+# Use durations or quoted seconds remaining before expiry.
 # CountDownTimes:
-# - '10'
-# - '3'
-# - '2'
-# - '1'
+# - '10s'
+# - '3s'
+# - '2s'
+# - '1s'
 
 # These optional sections accept the same AdvancedCore structure as CountDownEffect.
 # ActivationEffect:

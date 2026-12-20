@@ -1,5 +1,5 @@
 # Restore one durability point per attempt to each damaged pickaxe, axe, shovel, hoe or sword.
-# The interval is in milliseconds. A value of 1000 means one attempt per second.
+# Use 1s for one attempt per second. Plain numbers still mean milliseconds.
 Enabled: true
 # Each player must wait 24h between uses. Set to 30m for a shorter cooldown.
 CoolDown: 24h
@@ -7,9 +7,9 @@ CoolDown: 24h
 TimeLasts: 1m
 Name: 'ToolRepair'
 Description: 'Slowly repair tools in inventory'
-# Use ToolRepair:2000 to repair every two seconds.
+# Use ToolRepair:2s to repair every two seconds.
 Effects:
-- 'ToolRepair:1000'
+- 'ToolRepair:1s'
 Item:
   Material: 'ENCHANTED_BOOK'
   Enchantments:

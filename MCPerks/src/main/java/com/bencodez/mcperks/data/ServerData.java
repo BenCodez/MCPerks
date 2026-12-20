@@ -64,6 +64,8 @@ public class ServerData {
 	}
 
 	public void saveOfflinePerk(Perk perk) {
+		String path = "OfflinePerk." + perk.getActivater().getUUID() + "." + perk.getPerk() + ".Recipients";
+		getData().set(path, perk.isOnlyGiveOnce() ? perk.restartRecipients() : null);
 		if (perk.isLastForever()) {
 			getData().set("OfflinePerk." + perk.getActivater().getUUID() + "." + perk.getPerk() + ".Experiaton", -1);
 		} else {

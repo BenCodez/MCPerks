@@ -616,6 +616,8 @@ public class EffectListeners implements Listener {
 							giveEffect = true;
 						}
 					}
+					boolean audienceAllowed = giveEffect;
+					if (perk.isOnlyGiveOnce()) perk.resumePairedCommands(player, audienceAllowed);
 					if (perk.getEffectedPlayers().contains(player.getUniqueId().toString())) {
 						giveEffect = true;
 					}
