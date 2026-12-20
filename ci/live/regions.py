@@ -35,6 +35,9 @@ def install(work):
     priority: 10
     flags: {block-break: deny, block-place: deny, interact: deny}
 """)
-    for name in ("VeinMining", "AutoBlockRefill", "RightClickHarvest"):
+    config = plugins / "MCPerks/Config.yml"
+    config.write_text(config.read_text().replace("Effects: []", "Effects: [VeinMining]", 1))
+    for name in ("VeinMining", "AutoBlockRefill", "RightClickHarvest", "Farmer", "AutoItemPickups",
+                 "TreeHarvest", "IncreaseMiningArea", "Fortune"):
         shutil.copy(Path("MCPerks/src/main/resources/Perks") / (name + ".yml"),
                     plugins / "MCPerks/Perks")

@@ -1,4 +1,4 @@
-package live;
+package com.bencodez.mcperks.tests.live;
 
 import com.bencodez.mcperks.perk.Perk;
 import java.nio.file.Files;

@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import time
 import zipfile
 
 ROOT = Path(os.environ["RUNNER_TEMP"]) / "mcperks-live"
@@ -57,8 +58,16 @@ def prepare(server, version):
         tools.mkdir()
         download("https://hub.spigotmc.org/jenkins/job/BuildTools/lastSuccessfulBuild/"
                  "artifact/target/BuildTools.jar", tools / "BuildTools.jar")
-        subprocess.run(["java", "-jar", "BuildTools.jar", "--rev", version,
-                        "--compile", "SPIGOT"], cwd=tools, check=True, timeout=1500)
+        for attempt in range(3):
+            try:
+                subprocess.run(["java", "-jar", "BuildTools.jar", "--rev", version,
+                                "--compile", "SPIGOT"], cwd=tools, check=True, timeout=1500)
+                break
+            except subprocess.CalledProcessError:
+                # Only retry early network failures, never a completed compilation.
+                if attempt == 2 or (tools / "Spigot").exists():
+                    raise
+                time.sleep(15 * (attempt + 1))
         # A BuildTools revision can advance to a compatible patch release.
         built, = tools.glob("spigot-*.jar")
         resolved = built.stem.removeprefix("spigot-")

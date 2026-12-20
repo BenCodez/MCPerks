@@ -1,4 +1,4 @@
-package live;
+package com.bencodez.mcperks.tests.live;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -20,6 +20,15 @@ import org.bukkit.inventory.ItemStack;
 final class Protection implements Listener {
     private final LiveProbe probe;
     private final Player player;
+    private int seedsDuringReplant = -1;
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void replant(BlockPlaceEvent event) {
+        if (event.getBlock().equals(at(1, 2)) && event.getBlock().getType() == Material.WHEAT) {
+            seedsDuringReplant = player.getInventory().getItem(9).getAmount();
+        }
+    }
+
     private boolean deniedOre;
     private boolean lateCancel;
 
@@ -78,6 +87,21 @@ final class Protection implements Listener {
         probe.later(6, () -> {
             probe.check(lateCancel && at(1, 1).getType() == Material.IRON_ORE
                     && at(2, 1).getType() == Material.IRON_ORE, "cancelled break started a vein");
+            player.setSneaking(true);
+            at(1, -2).setType(Material.GOLD_ORE);
+            at(2, -2).setType(Material.GOLD_ORE);
+            probe.check(player.breakBlock(at(1, -2)), "precision origin denied");
+            probe.later(6, this::precision);
+        });
+    }
+
+    private void precision() {
+        probe.check(at(2, -2).getType() == Material.GOLD_ORE, "precision did not suppress chaining");
+        player.setSneaking(false);
+        probe.activate("AutoItemPickups", 90);
+        probe.activate("Farmer", 90);
+        probe.activate("Fortune", 90);
+        probe.later(5, () -> {
             player.getInventory().clear();
             player.getInventory().setItemInMainHand(new ItemStack(Material.IRON_HOE));
             player.getInventory().setItem(9, new ItemStack(Material.WHEAT_SEEDS, 4));
@@ -98,9 +122,23 @@ final class Protection implements Listener {
             probe.check(crop.getBlockData() instanceof Ageable data
                     && (denied ? data.getAge() == data.getMaximumAge() : data.getAge() < data.getMaximumAge()),
                     "incorrect crop state, denied=" + denied);
-            probe.check(inv.getItem(9).getAmount() == (denied ? 4 : 3), "incorrect seed consumption");
-            if (denied) harvest(1, false);
-            else place(3, EquipmentSlot.HAND, true);
+            // AutoPickup can refill the seed slot after the synthetic validation.
+            probe.check(denied ? inv.getItem(9).getAmount() == 4 : seedsDuringReplant == 3,
+                    "incorrect seed consumption");
+            if (denied) {
+                probe.check(!inv.contains(Material.WHEAT), "protected crop gave drops");
+                harvest(1, false);
+            } else {
+                probe.check(inv.contains(Material.WHEAT), "AutoPickup did not collect the base drop");
+                int wheatCount = inv.all(Material.WHEAT).values().stream().mapToInt(ItemStack::getAmount).sum();
+                for (var entity : crop.getWorld().getNearbyEntities(crop.getLocation(), 3, 3, 3)) {
+                    if (entity instanceof org.bukkit.entity.Item item && item.getItemStack().getType() == Material.WHEAT) {
+                        wheatCount += item.getItemStack().getAmount();
+                    }
+                }
+                probe.check(wheatCount == 2, "expected one wheat and one Farmer bonus, got " + wheatCount);
+                place(3, EquipmentSlot.HAND, true);
+            }
         });
     }
 
@@ -122,9 +160,34 @@ final class Protection implements Listener {
         probe.later(4, () -> {
             probe.check(inv.getItem(hand).getAmount() == (denied ? 1 : 12), "wrong refill for " + hand);
             probe.check(denied ? inv.getItem(9).getAmount() == 12 : inv.getItem(9) == null, "storage changed");
-            if (denied) place(1, EquipmentSlot.HAND, false);
+            if (denied && hand == EquipmentSlot.HAND) place(3, EquipmentSlot.OFF_HAND, true);
+            else if (denied) place(1, EquipmentSlot.HAND, false);
             else if (hand == EquipmentSlot.HAND) place(2, EquipmentSlot.OFF_HAND, false);
-            else probe.pass();
+            else tree();
+        });
+    }
+
+    private void tree() {
+        player.getInventory().clear();
+        player.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND_AXE));
+        probe.activate("TreeHarvest", 90);
+        for (int x = 1; x <= 3; x++) at(x, 3).setType(Material.OAK_LOG);
+        probe.later(5, () -> {
+            player.breakBlock(at(1, 3));
+            probe.check(at(2, 3).isEmpty(), "permitted log remained");
+            probe.check(at(3, 3).getType() == Material.OAK_LOG, "protected log harvested");
+            player.getInventory().clear();
+            player.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND_PICKAXE));
+            probe.activate("IncreaseMiningArea", 90);
+            for (int x = 1; x <= 3; x++) at(x, 3).setType(Material.STONE);
+            probe.later(5, () -> {
+                player.breakBlock(at(2, 3));
+                probe.check(at(1, 3).isEmpty(), "permitted area not mined");
+                probe.check(at(3, 3).getType() == Material.STONE, "protected stone mined");
+                probe.check(probe.plugin.getEffectHandler().getBlockBreakEvents().isEmpty(),
+                        "cancelled validation event leaked");
+                probe.pass();
+            });
         });
     }
 }
