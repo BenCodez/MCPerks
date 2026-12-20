@@ -124,7 +124,7 @@ public class PerkHandler {
 		clone.setActivater(user);
 		clone.getEffectedPlayers().clear();
 		// A positive length supplied by an admin belongs to this grant only.
-		applyGrantLength(clone, length);
+		if (length > 0) clone.setTime(length);
 		ArrayList<Integer> times = new ArrayList<Integer>();
 		if (clone.getTime() > 0) {
 			for (Object raw : ConfigPerks.getInstance().getCountDownTimes(perk.getPerk())) {
@@ -732,9 +732,5 @@ public class PerkHandler {
 		}
 
 		return sortedMap;
-	}
-
-	static void applyGrantLength(Perk grant, int length) {
-		if (length > 0) grant.setTime(length);
 	}
 }
