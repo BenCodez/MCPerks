@@ -1,0 +1,130 @@
+package live;
+
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.Ageable;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+
+final class Protection implements Listener {
+    private final LiveProbe probe;
+    private final Player player;
+    private boolean deniedOre;
+    private boolean lateCancel;
+
+    Protection(LiveProbe probe) {
+        this.probe = probe;
+        player = probe.player;
+    }
+
+    private Block at(int x, int z) {
+        return player.getWorld().getBlockAt(x, 65, z);
+    }
+
+    void start() {
+        var pm = Bukkit.getPluginManager();
+        probe.check(pm.isPluginEnabled("WorldGuard") && pm.isPluginEnabled("WorldEdit"), "missing protection");
+        pm.registerEvents(this, probe);
+        for (int x = -1; x <= 5; x++) {
+            for (int z = -2; z <= 3; z++) {
+                at(x, z).getRelative(BlockFace.DOWN).setType(Material.STONE);
+            }
+        }
+        probe.check(player.teleport(new Location(player.getWorld(), 0.5, 65, 0.5)), "arena teleport failed");
+        player.getInventory().clear();
+        player.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND_PICKAXE));
+        for (int x = 1; x <= 5; x++) at(x, 0).setType(Material.DIAMOND_ORE);
+        for (String perk : new String[]{"VeinMining", "RightClickHarvest", "AutoBlockRefill"}) {
+            probe.activate(perk, 90);
+        }
+        probe.later(12, () -> {
+            probe.check(player.breakBlock(at(1, 0)), "origin break failed");
+            probe.later(15, this::verifyMining);
+        });
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void observe(BlockBreakEvent event) {
+        if (event.getBlock().equals(at(3, 0)) && event.isCancelled()) deniedOre = true;
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void cancel(BlockBreakEvent event) {
+        if (event.getBlock().equals(at(1, 1))) {
+            event.setCancelled(true);
+            lateCancel = true;
+        }
+    }
+
+    private void verifyMining() {
+        probe.check(at(2, 0).isEmpty(), "allowed adjacent ore not mined");
+        probe.check(deniedOre, "WorldGuard did not cancel secondary break");
+        for (int x = 3; x <= 5; x++) {
+            probe.check(at(x, 0).getType() == Material.DIAMOND_ORE, "protected boundary crossed");
+        }
+        for (int x = 1; x <= 2; x++) at(x, 1).setType(Material.IRON_ORE);
+        player.breakBlock(at(1, 1));
+        probe.later(6, () -> {
+            probe.check(lateCancel && at(1, 1).getType() == Material.IRON_ORE
+                    && at(2, 1).getType() == Material.IRON_ORE, "cancelled break started a vein");
+            player.getInventory().clear();
+            player.getInventory().setItemInMainHand(new ItemStack(Material.IRON_HOE));
+            player.getInventory().setItem(9, new ItemStack(Material.WHEAT_SEEDS, 4));
+            harvest(3, true);
+        });
+    }
+
+    private void harvest(int x, boolean denied) {
+        var crop = at(x, 2);
+        crop.getRelative(BlockFace.DOWN).setType(Material.FARMLAND);
+        Ageable wheat = (Ageable) Material.WHEAT.createBlockData();
+        wheat.setAge(wheat.getMaximumAge());
+        crop.setBlockData(wheat);
+        var inv = player.getInventory();
+        Bukkit.getPluginManager().callEvent(new PlayerInteractEvent(player, Action.RIGHT_CLICK_BLOCK,
+                inv.getItemInMainHand(), crop, BlockFace.UP, EquipmentSlot.HAND));
+        probe.later(5, () -> {
+            probe.check(crop.getBlockData() instanceof Ageable data
+                    && (denied ? data.getAge() == data.getMaximumAge() : data.getAge() < data.getMaximumAge()),
+                    "incorrect crop state, denied=" + denied);
+            probe.check(inv.getItem(9).getAmount() == (denied ? 4 : 3), "incorrect seed consumption");
+            if (denied) harvest(1, false);
+            else place(3, EquipmentSlot.HAND, true);
+        });
+    }
+
+    // Drive Bukkit's actual listeners. Simulate vanilla consumption only after approval.
+    private void place(int x, EquipmentSlot hand, boolean denied) {
+        var inv = player.getInventory();
+        inv.clear();
+        inv.setItem(hand, new ItemStack(Material.STONE));
+        inv.setItem(9, new ItemStack(Material.STONE, 12));
+        var block = at(x, -1);
+        var replaced = block.getState();
+        block.setType(Material.STONE);
+        var event = new BlockPlaceEvent(block, replaced, block.getRelative(BlockFace.DOWN),
+                inv.getItem(hand), player, true, hand);
+        Bukkit.getPluginManager().callEvent(event);
+        probe.check((event.isCancelled() || !event.canBuild()) == denied, "wrong WorldGuard placement result");
+        if (denied) replaced.update(true);
+        else inv.setItem(hand, new ItemStack(Material.AIR));
+        probe.later(4, () -> {
+            probe.check(inv.getItem(hand).getAmount() == (denied ? 1 : 12), "wrong refill for " + hand);
+            probe.check(denied ? inv.getItem(9).getAmount() == 12 : inv.getItem(9) == null, "storage changed");
+            if (denied) place(1, EquipmentSlot.HAND, false);
+            else if (hand == EquipmentSlot.HAND) place(2, EquipmentSlot.OFF_HAND, false);
+            else probe.pass();
+        });
+    }
+}

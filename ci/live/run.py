@@ -109,6 +109,9 @@ if __name__ == "__main__":
     case = sys.argv[1]
     work = ROOT / case
     fixture(work)
+    if case == "protection":
+        from regions import install
+        install(work)
     if case == "restart":
         config = work / "plugins/MCPerks/Config.yml"
         config.write_text(config.read_text().replace("LimitActivations: false", "LimitActivations: true"))
