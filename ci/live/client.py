@@ -34,7 +34,8 @@ def string(value):
 def play(root):
     import io
     packets = json.loads((root / "packets.json").read_text())
-    protocol = json.loads((root / "version.json").read_text())["protocol_version"]
+    version = json.loads((root / "version.json").read_text())
+    protocol = version["protocol_version"]
     phase = "login"
     with socket.create_connection(("127.0.0.1", 25565), timeout=30) as sock:
         stream = sock.makefile("rb")
@@ -75,5 +76,11 @@ def play(root):
             elif packet == "keep_alive":
                 reply("keep_alive", data.read())
             elif packet == "player_position":
-                reply("accept_teleportation", varint(read_int(data)))
+                ack = varint(read_int(data))
+                if version["id"].startswith("26."):
+                    # 26.3+ echoes XYZ and yaw/pitch for our absolute teleports.
+                    position = data.read(24)
+                    data.read(24)  # velocity
+                    ack += position + data.read(8)
+                reply("accept_teleportation", ack)
                 reply("player_loaded")

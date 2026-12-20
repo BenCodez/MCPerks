@@ -59,12 +59,19 @@ def prepare(server, version):
                  "artifact/target/BuildTools.jar", tools / "BuildTools.jar")
         subprocess.run(["java", "-jar", "BuildTools.jar", "--rev", version,
                         "--compile", "SPIGOT"], cwd=tools, check=True, timeout=1500)
-        shutil.copy(tools / f"spigot-{version}.jar", target)
+        # A BuildTools revision can advance to a compatible patch release.
+        built, = tools.glob("spigot-*.jar")
+        resolved = built.stem.removeprefix("spigot-")
+        if resolved != version and not resolved.startswith(version + "."):
+            raise ValueError(f"Unexpected Spigot revision {resolved}")
+        version = resolved
+        shutil.copy(built, target)
     else:
         raise ValueError(server)
+    (ROOT / "platform").write_text(server)
+    return version
 
 
 if __name__ == "__main__":
     server, version = sys.argv[1:]
-    reports(version)
-    prepare(server, version)
+    reports(prepare(server, version))
