@@ -4,6 +4,8 @@
 # Add VeinMining to PrecisionMode.Effects to suppress it under the configured sneak condition.
 # On existing installs, copy this file into plugins/MCPerks/Perks/ if missing.
 # Restart to register the direct perk command, then grant the perk.
+# VeinMining selects connected blocks. Fortune has a separate Blocks list.
+# Test drop bonuses, automatic pickup and smelting together before granting them.
 Enabled: true
 # How long the perk stays active. Use 30s for half a minute.
 TimeLasts: 1m

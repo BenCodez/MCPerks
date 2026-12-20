@@ -11,5 +11,6 @@ Effects:
 - 'IncreaseMobDrops:10'
 Item:
   Material: 'ROTTEN_FLESH'
-SpecialDrops:
-# - IRON_INGOT
+# Replace [] with [IRON_INGOT] to add one ingot to each eligible drop.
+# The effect doubles ordinary drops regardless of the numeric suffix.
+SpecialDrops: []
