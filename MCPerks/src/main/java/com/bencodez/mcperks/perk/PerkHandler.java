@@ -161,7 +161,7 @@ public class PerkHandler {
 
 		} else if (perkType.equals(PerkSystemType.PERMISSION)) {
 			for (Player player : Bukkit.getOnlinePlayers()) {
-				if (player.hasPermission(perkType.getPermissionRequired())) {
+				if (player.hasPermission(clone.getAudiencePermission())) {
 					clone.addEffectedPlayer(player.getUniqueId().toString());
 				}
 			}

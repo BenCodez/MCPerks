@@ -122,6 +122,9 @@ public class Perk {
 	@Getter
 	private PerkSystemType perkType;
 
+	@Getter
+	private final String audiencePermission;
+
 	private ArrayList<String> commands;
 
 	@Getter
@@ -185,6 +188,7 @@ public class Perk {
 		commands = perk.commands;
 		mcmmoSkills = perk.mcmmoSkills;
 		perkType = perk.perkType;
+		audiencePermission = perk.audiencePermission;
 		serverWideCoolDown = perk.serverWideCoolDown;
 		blackedListedMobs = perk.blackedListedMobs;
 		whitelistedTools = perk.whitelistedTools;
@@ -236,6 +240,11 @@ public class Perk {
 		commands = ConfigPerks.getInstance().getCommands(perk);
 		mcmmoSkills = ConfigPerks.getInstance().getPerkMCMMOSkills(perk);
 		perkType = ConfigPerks.getInstance().getPerkType(perk);
+		audiencePermission = perkType == PerkSystemType.PERMISSION
+				? ConfigPerks.getInstance().getAudiencePermission(perk) : "";
+		if (perkType == PerkSystemType.PERMISSION && audiencePermission.isBlank()) {
+			throw new IllegalArgumentException("Missing audience permission for " + perk);
+		}
 
 		increasePercent = ConfigPerks.getInstance().getPerkPercentIncrease(perk);
 

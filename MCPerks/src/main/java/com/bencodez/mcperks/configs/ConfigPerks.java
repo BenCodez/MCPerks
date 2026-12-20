@@ -484,11 +484,20 @@ public class ConfigPerks {
 		if (type.isEmpty()) {
 			return plugin.getPerkSystemType();
 		}
-		PerkSystemType perkType = PerkSystemType.getType(type);
-		if (perkType.equals(PerkSystemType.PERMISSION)) {
-			perkType.setPermissionRequired(getData(perk).getString("PerkTypePermission", ""));
+		if ("TOWNY".equalsIgnoreCase(type) && Bukkit.getPluginManager().getPlugin("Towny") == null) {
+			plugin.getLogger().severe("*** MCPerks WARNING *** " + perk
+					+ " requires Towny, which is missing. Its explicit TOWNY scope cannot be applied.");
+			throw new IllegalArgumentException("Towny required for explicit TOWNY scope in " + perk);
 		}
-		return perkType;
+		return PerkSystemType.getType(type);
+	}
+
+	public String getAudiencePermission(String perk) {
+		FileConfiguration data = getData(perk);
+		if ("PERMISSION".equalsIgnoreCase(data.getString("PerkType", ""))) {
+			return data.getString("PerkTypePermission", "").trim();
+		}
+		return plugin.getConfigFile().getData().getString("PerkSystemTypePermission", "").trim();
 	}
 
 	/**

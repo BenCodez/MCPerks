@@ -145,8 +145,9 @@ class AutoBlockRefillTest {
     }
     @Test void permissionScopeRechecksAuthorization() {
         when(perk.getPerkType()).thenReturn(PerkSystemType.PERMISSION);
-        when(player.hasPermission(anyString())).thenReturn(true); admit();
-        when(player.hasPermission(anyString())).thenReturn(false); consumeAndRun(); unchangedSource();
+        when(perk.getAudiencePermission()).thenReturn("refill.audience");
+        when(player.hasPermission("refill.audience")).thenReturn(true); admit();
+        when(player.hasPermission("refill.audience")).thenReturn(false); consumeAndRun(); unchangedSource();
     }
     @Test void pluginShutdownRetiresTransfer() { admit(); OwnerTasks.shutdown(plugin); consumeAndRun(); unchangedSource(); }
     @Test void lateBuildDenialStopsTransfer() { admit(); when(event.canBuild()).thenReturn(false); consumeAndRun(); unchangedSource(); }
