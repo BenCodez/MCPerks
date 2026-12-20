@@ -20,6 +20,16 @@ class ActivationAccountingTest {
 		field.set(perk, main);
 		when(perk.getPerk()).thenReturn("Miner");
 		when(perk.getLimit()).thenReturn(3);
+		when(perk.getServerWideCoolDown()).thenReturn(3600);
+		doCallRealMethod().when(perk).setServerCoolDownTime(anyLong());
+		var server = main.getMcperksServerData();
+		var yaml = new org.bukkit.configuration.file.YamlConfiguration();
+		when(server.getData()).thenReturn(yaml);
+		var saved = new java.util.concurrent.atomic.AtomicLong();
+		doAnswer(call -> {
+			saved.set(yaml.getLong("Miner.CoolDown"));
+			return null;
+		}).when(server).saveData();
 		when(user.getActivations("Miner")).thenReturn(1);
 		when(user.getActivations()).thenReturn(2);
 		when(user.getPerkTimesUsed(perk)).thenReturn(2);
@@ -35,6 +45,9 @@ class ActivationAccountingTest {
 		verify(user).addActivation("Miner", -1);
 		verify(user, never()).addActivation(anyInt());
 		verify(user).setPerkTimesUsed(perk, 3);
+		verify(server).saveData();
+		assertTrue(saved.get() > System.currentTimeMillis());
+		assertEquals(yaml.getLong("Miner.CoolDown"), saved.get());
 	}
 
 	@Test

@@ -462,7 +462,9 @@ public class Perk {
 	}
 
 	public void setServerCoolDownTime(long time) {
-		MCPerksMain.plugin.getMcperksServerData().getData().set(getPerk() + ".CoolDown", time);
+		var server = plugin.getMcperksServerData();
+		server.getData().set(getPerk() + ".CoolDown", time);
+		server.saveData();
 	}
 
 	public void forcePerk(String name) {
