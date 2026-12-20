@@ -22,7 +22,7 @@ class VeinMiningResourceTest {
             assertEquals(Boolean.TRUE, config.get("Enabled"));
             assertEquals(List.of("VeinMining"), config.getStringList("Effects"));
             assertSame(Effect.VeinMining, Effect.fromString(config.getStringList("Effects").get(0)));
-            assertEquals(60, config.getInt("TimeLasts"));
+            assertEquals("1m", config.getString("TimeLasts"));
             var read = com.bencodez.mcperks.perk.VeinOptions.class.getDeclaredMethod("read",
                     org.bukkit.configuration.file.FileConfiguration.class);
             read.setAccessible(true);

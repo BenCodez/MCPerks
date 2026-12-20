@@ -201,7 +201,7 @@ public class PerkHandler {
 							}
 						}
 					}
-				}, time * 1000);
+				}, time * 1000L);
 			}
 		}
 
@@ -209,7 +209,7 @@ public class PerkHandler {
 		if (clone.isTimed()) {
 			clone.setActive(true);
 			if (!clone.isLastForever()) {
-				Timestamp exp = new Timestamp(Calendar.getInstance().getTime().getTime() + 1000 * length);
+				Timestamp exp = new Timestamp(Calendar.getInstance().getTime().getTime() + 1000L * length);
 				if (timestamp != null) {
 					exp = timestamp;
 				}
@@ -237,7 +237,7 @@ public class PerkHandler {
 					}
 
 				}
-			}, clone.getReActivateEffectsTimer() * 1000, clone.getReActivateEffectsTimer() * 1000);
+			}, clone.getReActivateEffectsTimer() * 1000L, clone.getReActivateEffectsTimer() * 1000L);
 		}
 
 		if (perk.getEffects().contains(Effect.RandomToolRepair)) {

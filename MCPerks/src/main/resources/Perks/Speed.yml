@@ -1,16 +1,16 @@
-# Apply a speed potion. Duration is in seconds and amplifier 0 gives level I.
+# Apply a speed potion. Amplifier 0 gives level I.
 # For an attribute modifier instead, see IncreaseMoveSpeed.yml.
 Enabled: true
-# Seconds before the same player can activate it again. 86400 = 24 hours.
-CoolDown: 86400
+# Each player must wait 24h between uses. Set to 30m for a shorter cooldown.
+CoolDown: 24h
 Name: 'Speed'
 Description: 'Gives a movement speed increase.'
 Effects:
 - Potions
 Potions:
   SPEED:
-    # Seconds of potion effect per activation. Use 120 for two minutes.
-    Duration: 60
+    # How long each dose lasts. Use 2m for two minutes.
+    Duration: 1m
     # Potion levels start at zero. Use 0 for level I or 1 for level II.
     Amplifier: 2
 Item:

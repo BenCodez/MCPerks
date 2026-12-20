@@ -3,8 +3,8 @@
 Enabled: true
 # Set Limit to 0 to remove the per-player activation limit.
 Limit: 3
-# Seconds before the same player can activate it again. 86400 = 24 hours.
-CoolDown: 86400
+# Each player must wait 24h between uses. Set to 30m for a shorter cooldown.
+CoolDown: 24h
 Name: 'Cure Spells'
 Description: 'Take away all bad spells in the world.'
 # Players can be poisoned again immediately after the cure.

@@ -21,7 +21,7 @@ class AutoBlockRefillResourceTest {
             assertEquals(Boolean.TRUE, config.get("Enabled"));
             assertEquals(List.of("AutoBlockRefill"), config.getStringList("Effects"));
             assertSame(Effect.AutoBlockRefill, Effect.fromString(config.getStringList("Effects").get(0)));
-            assertEquals(60, config.getInt("TimeLasts"));
+            assertEquals("1m", config.getString("TimeLasts"));
         }
     }
 }

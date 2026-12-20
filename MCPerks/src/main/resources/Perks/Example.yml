@@ -4,11 +4,12 @@
 Enabled: true
 
 # Enabled makes a named copy available. Players still need permission to activate it.
-# Each player may activate the perk three times, with a 24-hour cooldown.
+# Each player gets three uses, with a 24h wait between uses.
 Limit: 3
-CoolDown: 86400
+# Use s, m, h or d, or combine units like 1h30m. Plain numbers still mean seconds.
+CoolDown: 24h
 # To make everyone wait after any player uses the perk, uncomment the next line.
-# GlobalCoolDown: 86400
+# GlobalCoolDown: 24h
 
 # Name and Description appear in the perk menu.
 Name: 'Cure Hunger'
@@ -43,13 +44,15 @@ DisabledWorlds: []
 # Leave false to preserve other attribute modifiers.
 ClearModifiers: false
 
-# For timed perks, optionally reapply effects at this interval in seconds.
-# ReActivateEffectsTimer: 60
+# For a timed perk, uncomment TimeLasts to keep it active for five minutes.
+# TimeLasts: 5m
+# Uncomment the next line to reapply effects every minute while active.
+# ReActivateEffectsTimer: 1m
 
-# Potion duration is in seconds. Amplifier 0 is level I.
+# Duration sets how long each potion lasts. Use 2m for two minutes. Amplifier 0 is level I.
 Potions:
   FAST_DIGGING:
-    Duration: 60
+    Duration: 1m
     Amplifier: 2
 
 # Higher priorities appear first in the menu.
@@ -64,6 +67,7 @@ Item:
   Material: 'BREAD'
 
 # Unset countdown and firework settings inherit the server defaults.
+# Countdown entries are quoted numbers of seconds remaining, without a unit suffix.
 # CountDownTimes:
 # - '10'
 # - '3'

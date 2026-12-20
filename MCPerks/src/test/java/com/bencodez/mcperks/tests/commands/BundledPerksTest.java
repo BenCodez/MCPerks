@@ -48,7 +48,26 @@ class BundledPerksTest {
         field.setAccessible(true);
         Object previous = field.get(null);
         try {
-            assertEquals(expected, new HashSet<>(new ConfigPerks(plugin).getPerksNames()));
+            ConfigPerks config = new ConfigPerks(plugin);
+            assertEquals(expected, new HashSet<>(config.getPerksNames()));
+            var bundled = new HashSet<>(expected);
+            bundled.add("Example");
+            for (String name : bundled) {
+                var yaml = config.getData(name);
+                assertEquals("24h", yaml.get("CoolDown"), name);
+                assertEquals(86400, config.getPerkCoolDown(name), name);
+                if (yaml.contains("TimeLasts")) {
+                    assertEquals("1m", yaml.get("TimeLasts"), name);
+                    assertEquals(60, config.getPerkTimeLasts(name), name);
+                }
+                var potions = yaml.getConfigurationSection("Potions");
+                if (potions != null) {
+                    for (String potion : potions.getKeys(false)) {
+                        assertEquals("1m", potions.get(potion + ".Duration"), name);
+                        assertEquals(60, config.getPerkPotionDuraton(name, potion), name);
+                    }
+                }
+            }
         } finally {
             field.set(null, previous);
         }

@@ -1,16 +1,16 @@
-# Apply night vision. Duration is in seconds.
+# Apply night vision.
 # Use Duration to change how long the potion lasts.
 Enabled: true
-# Seconds before the same player can activate it again. 86400 = 24 hours.
-CoolDown: 86400
+# Each player must wait 24h between uses. Set to 30m for a shorter cooldown.
+CoolDown: 24h
 Name: 'Night Vision'
 Description: 'See in the dark.'
 Effects:
 - Potions
 Potions:
   NIGHT_VISION:
-    # Seconds of potion effect per activation. Use 120 for two minutes.
-    Duration: 60
+    # How long each dose lasts. Use 2m for two minutes.
+    Duration: 1m
     # Potion levels start at zero. Use 0 for level I or 1 for level II.
     Amplifier: 2
 Item:

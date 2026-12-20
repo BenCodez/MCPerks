@@ -1,16 +1,16 @@
-# Apply a mining speed potion. Duration is in seconds.
+# Apply a mining speed potion.
 # Amplifier starts at zero, so 2 gives level III.
 Enabled: true
-# Seconds before the same player can activate it again. 86400 = 24 hours.
-CoolDown: 86400
+# Each player must wait 24h between uses. Set to 30m for a shorter cooldown.
+CoolDown: 24h
 Name: 'Haste'
 Description: 'Gives a mine speed increase.'
 Effects:
 - Potions
 Potions:
   FAST_DIGGING:
-    # Seconds of potion effect per activation. Use 120 for two minutes.
-    Duration: 60
+    # How long each dose lasts. Use 2m for two minutes.
+    Duration: 1m
     # Potion levels start at zero. Use 0 for level I or 1 for level II.
     Amplifier: 2
 Item:
