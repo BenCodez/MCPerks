@@ -1,9 +1,14 @@
+# Restore recipients to their maximum health on activation.
+# Limit counts activations per player. The configured perk scope selects recipients.
 Enabled: true
+# Set Limit to 0 to remove the per-player activation limit.
 Limit: 3
 PercentIncrease: 50
-CoolDown: 86400
+# Each player must wait 24h between uses. Set to 30m for a shorter cooldown.
+CoolDown: 24h
 Name: 'Heal All'
 Description: 'Give the gift of healing.'
+# HealAll restores full health regardless of the legacy PercentIncrease value.
 Effects:
 - HealAll
 Item:

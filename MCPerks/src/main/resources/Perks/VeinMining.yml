@@ -1,21 +1,28 @@
-# Disabled example. Enable it before granting the perk.
-# On existing installs, copy this file to plugins/MCPerks/Perks/, then restart after enabling it to register the direct perk command.
-Enabled: false
-TimeLasts: 60
-CoolDown: 86400
+# Mine connected blocks of the same ore type in survival. Blocks must share a face.
+# Materials and Tools use Bukkit names. The tool must also be suitable for the ore.
+# Placed ore is skipped while its placement metadata is present.
+# Add VeinMining to PrecisionMode.Effects to suppress it under the configured sneak condition.
+# On existing installs, copy this file into plugins/MCPerks/Perks/ if missing.
+# Restart to register the direct perk command, then grant the perk.
+Enabled: true
+# How long the perk stays active. Use 30s for half a minute.
+TimeLasts: 1m
+# Each player must wait 24h between uses. Set to 30m for a shorter cooldown.
+CoolDown: 24h
 Name: 'Vein Mining'
 Description: 'Mine connected ore of the same type for %TimeLasts% seconds.'
 Effects:
 - 'VeinMining'
 Item:
   Material: 'DIAMOND_PICKAXE'
-# Add VeinMining to PrecisionMode.Effects in Config.yml to suppress it
-# under the selected sneak condition. Placed metadata lasts only this session.
 VeinMining:
-  # Includes the block the player originally breaks.
+  # Total blocks, including the original ore. Maximum 32.
   MaxBlocks: 8
-  # Distance in block steps from the original block.
+  # Maximum distance from the original block, capped at 8.
+  # At 4, a block three across and one up is in range. Three across and two up is outside.
   MaxDistance: 4
+  # Normal and deepslate ore are separate types. Mining one does not chain into the other.
+  # To limit the perk to diamonds, keep only DIAMOND_ORE and DEEPSLATE_DIAMOND_ORE.
   Materials:
   - COAL_ORE
   - DEEPSLATE_COAL_ORE
@@ -36,6 +43,7 @@ VeinMining:
   - NETHER_GOLD_ORE
   - NETHER_QUARTZ_ORE
   - ANCIENT_DEBRIS
+  # An iron pickaxe still cannot harvest ancient debris. Normal tool rules apply.
   Tools:
   - IRON_PICKAXE
   - DIAMOND_PICKAXE

@@ -1,8 +1,13 @@
+# Send block drops directly to the miner's inventory.
+# This applies to drops from breaking blocks, not loose items already on the ground.
 Enabled: true
-TimeLasts: 60
-CoolDown: 86400
+# How long the perk stays active. Use 30s for half a minute.
+TimeLasts: 1m
+# Each player must wait 24h between uses. Set to 30m for a shorter cooldown.
+CoolDown: 24h
 Name: 'Automatic Item Pickups'
 Description: 'Picks up items as you break blocks'
+# For example, mining cobblestone sends the drop to the player who broke the block.
 Effects:
 - 'AutoPickupItems'
 Item:

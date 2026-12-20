@@ -1,8 +1,12 @@
+# Prevent fall damage while active. Other damage types are unaffected.
 Enabled: true
-TimeLasts: 60
-CoolDown: 86400
+# How long the perk stays active. Use 30s for half a minute.
+TimeLasts: 1m
+# Each player must wait 24h between uses. Set to 30m for a shorter cooldown.
+CoolDown: 24h
 Name: 'No Fall Damage Effect'
 Description: 'Give yourself no fall damage for %TimeLasts% seconds.'
+# For example, landing after a long drop does no fall damage while the perk lasts.
 Effects:
 - NoFallDamage
 Item:

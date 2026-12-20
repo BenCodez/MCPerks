@@ -1,8 +1,15 @@
+# Replant supported crops after a block break. For right clicks, see RightClickHarvest.yml.
+# Use WhitelistedTools to restrict the tools that can trigger replanting.
+# Add AutoPlant to PrecisionMode.Effects to suppress it under the configured sneak condition.
 Enabled: true
-TimeLasts: 60
-CoolDown: 86400
+# How long the perk stays active. Use 30s for half a minute.
+TimeLasts: 1m
+# Each player must wait 24h between uses. Set to 30m for a shorter cooldown.
+CoolDown: 24h
 Name: 'Automaticlly replant items'
 Description: 'Replants as you break crops'
+# In survival, planting wheat uses one wheat seed from the inventory.
+# A matching immature crop cannot be broken while this perk applies.
 Effects:
 - 'AutoPlant'
 Item:

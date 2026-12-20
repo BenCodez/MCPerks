@@ -1,9 +1,13 @@
+# Right-click a grass block with bone meal to grow flowers nearby.
+# The number after Florist sets the radius. See UnderWaterFlorist.yml for water.
 Enabled: true
-TimeLasts: 60
-CoolDown: 86400
+# How long the perk stays active. Use 30s for half a minute.
+TimeLasts: 1m
+# Each player must wait 24h between uses. Set to 30m for a shorter cooldown.
+CoolDown: 24h
 Name: 'Florist'
 Description: 'Give bonemeal a more flowery touch.'
-# 2 - radius of effect
+# Florist:2 checks a 5 by 5 area centered on the block you click.
 Effects:
 - Florist:2
 Item:

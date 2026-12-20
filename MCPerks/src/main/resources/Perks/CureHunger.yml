@@ -1,7 +1,10 @@
+# Fill the food bar once on activation. Hunger can decrease again afterward.
 Enabled: true
-CoolDown: 86400
+# Each player must wait 24h between uses. Set to 30m for a shorter cooldown.
+CoolDown: 24h
 Name: 'Cure Hunger'
 Description: 'Fill your stomach.'
+# This sets food to 20. It does not prevent the next hunger loss.
 Effects:
 - CureHunger
 Item:

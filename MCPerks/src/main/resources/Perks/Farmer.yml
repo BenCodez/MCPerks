@@ -1,8 +1,14 @@
+# Add drops when harvesting wheat, carrots, potatoes or beetroot.
+# Farmer:100 adds 100 percent of the original amount as a bonus.
+# Add Farmer to PrecisionMode.Effects to suppress it under the configured sneak condition.
 Enabled: true
-TimeLasts: 60
-CoolDown: 86400
+# How long the perk stays active. Use 30s for half a minute.
+TimeLasts: 1m
+# Each player must wait 24h between uses. Set to 30m for a shorter cooldown.
+CoolDown: 24h
 Name: 'Farmer'
 Description: 'Increase the harvests of the world.'
+# For example, Farmer:50 adds two extra items to a stack of four.
 Effects:
 - 'Farmer:100'
 Item:

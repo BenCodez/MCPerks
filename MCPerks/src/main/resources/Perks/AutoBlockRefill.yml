@@ -1,12 +1,18 @@
-# Disabled example. Enable it before granting the perk.
-# On existing installs, copy to plugins/MCPerks/Perks/ and restart after enabling.
-# After a successful survival placement consumes the last item in either hand,
-# move one matching storage stack (including item metadata) into that hand.
-# WhitelistedBlocks and BlacklistedBlocks check the block. WhitelistedTools
-# and RequiredEnchants check the item. Example: WhitelistedBlocks: [STONE]
-Enabled: false
-TimeLasts: 60
-CoolDown: 86400
+# After the last block is placed in survival, refill that hand from storage.
+# For example, place your last stone block with 32 more in storage.
+# On the next tick, that stack of 32 moves to the hand you used.
+# The replacement stack must match the item and its metadata. Both hands work.
+# Cancelled placements and harvest replant checks do not trigger a transfer.
+# Use WhitelistedBlocks for the placed block and WhitelistedTools for the item.
+# RequiredEnchants checks the exact level on the placed item.
+# WhitelistedBlocks: [STONE]
+# On existing installs, copy this file into plugins/MCPerks/Perks/ if missing.
+# Restart to register the direct perk command, then grant the perk.
+Enabled: true
+# How long the perk stays active. Use 30s for half a minute.
+TimeLasts: 1m
+# Each player must wait 24h between uses. Set to 30m for a shorter cooldown.
+CoolDown: 24h
 Name: 'Auto Block Refill'
 Description: 'Refill your placement hand for %TimeLasts% seconds.'
 Effects:

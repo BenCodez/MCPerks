@@ -1,159 +1,94 @@
-# Example Perk File
-# Taken from cure hunger
+# Copy this template to a unique filename such as Welcome.yml before using it.
+# The loader skips Example.yml even when Enabled is true. Review the commands
+# and reward below before activating your copy.
+Enabled: true
 
-# Wether perk is enabled
-Enabled: false
-
-# Limit how many times this can be used per player
+# Enabled makes a named copy available. Players still need permission to activate it.
+# Each player gets three uses, with a 24h wait between uses.
 Limit: 3
+# Use s, m, h or d, or combine units like 1h30m. Plain numbers still mean seconds.
+CoolDown: 24h
+# To make everyone wait after any player uses the perk, uncomment the next line.
+# GlobalCoolDown: 24h
 
-# CoolDown to use perk after its been activated for user, in seconds
-# 86400 = 24 hours
-CoolDown: 86400
-
-# Server wide cooldown
-#GlobalCoolDown: 86400
-
-# Perk display name
+# Name and Description appear in the perk menu.
 Name: 'Cure Hunger'
-
-# Perk description
 Description: 'Fill everybodys stomach.'
 
-# Individual perk type
-# Will override config.yml option
-#PerkType: 'ALL'
+# Override the global scope with ALL, PLAYER, TOWNY, FACTIONS or PERMISSION.
+# For PERMISSION, also supply the permission node that selects recipients.
+# PerkType: 'PERMISSION'
+# PerkTypePermission: 'example.welcome'
 
-# Permission if perksystemtype is permission
-#PerkTypePermission: "Permission here"
-
-# Effects
-# Can have multiple
+# Include the effect name for each optional section you use below.
 Effects:
 - CureHunger
-- Potions 
+- Potions
 - Rewards
 - Commands
 
-# Only give perk effects on activation
+# Set true to give effects only at activation.
 OnlyGiveOnce: false
 
-# Will execute for each player who gets the effect, needs Commands effect
-# player placeholder %player% - runs commands for each player affected in perk
+# Commands run per recipient. Use %player% for the recipient's name.
 Commands:
 - 'say test'
 
-# Execute commands on disable, needs Commands effect
-# player placeholder %player% - runs commands for each player affected in perk
+# Run these commands when the perk ends.
 DisableCommands:
 - 'say perk ended'
 
-# List of disabled worlds per perk level
+# An explicit list overrides the global disabled worlds for this perk.
 DisabledWorlds: []
 
-# If true, plugin will clear previous modifiers for effects
+# Leave false to preserve other attribute modifiers.
 ClearModifiers: false
 
-# Number of seconds to reactive effects again (if perk is active)
-# Useful for potions effect
-#ReActivateEffectsTimer: 60
+# For a timed perk, uncomment TimeLasts to keep it active for five minutes.
+# TimeLasts: 5m
+# Uncomment the next line to reapply effects every minute while active.
+# ReActivateEffectsTimer: 1m
 
-# Requires Potions to be listed in effects
+# Duration sets how long each potion lasts. Use 2m for two minutes. Amplifier 0 is level I.
 Potions:
-  # Potion type
-  # https://hub.spigotmc.org/javadocs/spigot/org/bukkit/potion/PotionEffectType.html
   FAST_DIGGING:
-    # Duration in seconds
-    Duration: 60
-    # Amplifier
+    Duration: 1m
     Amplifier: 2
 
-# Priority in the GUI
-# Highest priority is first in the gui
+# Higher priorities appear first in the menu.
 Priority: 0
 
-# Requires Rewards to be listed in effects
-# Runs reward files from AdvancedCore on activation
-# Use this to run titles and other things
-# See here: https://github.com/Ben12345rocks/AdvancedCore/wiki/Rewards
+# Replace Example with an AdvancedCore reward file name.
 Rewards:
 - 'Example'
-    
-# Item to use in /mcperks
+
+# Choose a Bukkit material for the menu icon.
 Item:
-  # List of materials:
-  # https://hub.spigotmc.org/javadocs/spigot/org/bukkit/Material.html
   Material: 'BREAD'
-  
 
-# Defaults to options in Config.yml if not specificed
-
+# Unset countdown and firework settings inherit the server defaults.
+# Countdown entries are quoted numbers of seconds remaining, without a unit suffix.
 # CountDownTimes:
 # - '10'
 # - '3'
 # - '2'
 # - '1'
 
+# Use the same Firework structure under ActivationEffect or DeactivationEffect.
 # CountDownEffect:
-  # Firework:
-    # Enabled: false
-    # Power: 2
-    # # Colors can be found here:
-    # # https://hub.spigotmc.org/javadocs/spigot/org/bukkit/Color.html
-    # Colors:
-    # - GRAY
-    # - SILVER
-    # FadeOutColor: 
-    # - RED
-    # Trail: true
-    # Flicker: true
-    # # Types can be found here:
-    # # https://hub.spigotmc.org/javadocs/spigot/org/bukkit/FireworkEffect.Type.html
-    # Types:
-    # - BALL_LARGE
-    
-# ActivationEffect:
-  # Firework:
-    # Enabled: false
-    # Power: 2
-    # # Colors can be found here:
-    # # https://hub.spigotmc.org/javadocs/spigot/org/bukkit/Color.html
-    # Colors:
-    # - GRAY
-    # - SILVER
-    # FadeOutColor: 
-    # - RED
-    # Trail: true
-    # Flicker: true
-    # # Types can be found here:
-    # # https://hub.spigotmc.org/javadocs/spigot/org/bukkit/FireworkEffect.Type.html
-    # Types:
-    # - BALL_LARGE
-    
-# DeactivationEffect:
-  # Firework:
-    # Enabled: false
-    # Power: 2
-    # # Colors can be found here:
-    # # https://hub.spigotmc.org/javadocs/spigot/org/bukkit/Color.html
-    # Colors:
-    # - GRAY
-    # - SILVER
-    # FadeOutColor: 
-    # - RED
-    # Trail: true
-    # Flicker: true
-    # # Types can be found here:
-    # # https://hub.spigotmc.org/javadocs/spigot/org/bukkit/FireworkEffect.Type.html
-    # Types:
-    # - BALL_LARGE
-  
-# Per perk options, defaults to options in Lang.yml if not specified
+#   Firework:
+#     Enabled: true
+#     Power: 2
+#     Colors: [GRAY, SILVER]
+#     FadeOutColor: [RED]
+#     Trail: true
+#     Flicker: true
+#     Types: [BALL_LARGE]
+
+# Override individual Lang.yml messages for this perk.
 # Lang:
-  # PerkActivated: '&6&l%Player% &3&lenacted %Perk% for the entire server!'
-  # PerkActivatedTimed: '&3&lThis effect will last for %TimeLasts% seconds.'
-  # PerkDeactivated: '&3&l%Perk% has been deactivated'
-  # PerkLimitReached: '&cPerk limited reached'
-  # PerkInCoolDown: '&cCooldown still in affect'
-  # PerkAlreayActive: '&cPerk already active'
-  # PerkAddedToQue: '&cPerk has been added to queue'
+#   PerkActivated: '&6%Player% &3activated %Perk%!'
+#   PerkActivatedTimed: '&3This effect lasts %TimeLasts% seconds.'
+#   PerkDeactivated: '&3%Perk% has ended.'
+#   PerkLimitReached: '&cActivation limit reached.'
+#   PerkInCoolDown: '&cThis perk is cooling down.'

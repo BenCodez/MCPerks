@@ -14,15 +14,15 @@ import com.bencodez.mcperks.perk.Effect;
 
 class VeinMiningResourceTest {
     @Test
-    void bundledDefinitionIsDisabledAndRecognized() throws Exception {
+    void bundledDefinitionIsEnabledAndRecognized() throws Exception {
         try (var stream = getClass().getResourceAsStream("/Perks/VeinMining.yml")) {
             assertNotNull(stream);
             var config = new YamlConfiguration();
             config.load(new InputStreamReader(stream, StandardCharsets.UTF_8));
-            assertEquals(Boolean.FALSE, config.get("Enabled"));
+            assertEquals(Boolean.TRUE, config.get("Enabled"));
             assertEquals(List.of("VeinMining"), config.getStringList("Effects"));
             assertSame(Effect.VeinMining, Effect.fromString(config.getStringList("Effects").get(0)));
-            assertEquals(60, config.getInt("TimeLasts"));
+            assertEquals("1m", config.getString("TimeLasts"));
             var read = com.bencodez.mcperks.perk.VeinOptions.class.getDeclaredMethod("read",
                     org.bukkit.configuration.file.FileConfiguration.class);
             read.setAccessible(true);

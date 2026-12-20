@@ -1,12 +1,16 @@
+# Restore one durability point per attempt to each damaged pickaxe, axe, shovel, hoe or sword.
+# The interval is in milliseconds. A value of 1000 means one attempt per second.
 Enabled: true
-CoolDown: 86400
-TimeLasts: 60
+# Each player must wait 24h between uses. Set to 30m for a shorter cooldown.
+CoolDown: 24h
+# How long the perk stays active. Use 30s for half a minute.
+TimeLasts: 1m
 Name: 'ToolRepair'
 Description: 'Slowly repair tools in inventory'
-# 1000 is time in milliseconds to try a repair attempt (1000ms = 1 sec)
+# Use ToolRepair:2000 to repair every two seconds.
 Effects:
-- 'ToolRepair:1000' 
+- 'ToolRepair:1000'
 Item:
   Material: 'ENCHANTED_BOOK'
   Enchantments:
-    mending: 1 
+    mending: 1

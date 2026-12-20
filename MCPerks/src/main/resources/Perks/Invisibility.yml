@@ -1,12 +1,17 @@
+# Apply invisibility to recipients.
+# Armor and held items may still be visible.
 Enabled: true
-CoolDown: 86400
+# Each player must wait 24h between uses. Set to 30m for a shorter cooldown.
+CoolDown: 24h
 Name: 'Invisibility'
 Description: 'Turn invisible.'
 Effects:
 - Potions
 Potions:
   INVISIBILITY:
-    Duration: 60
+    # How long each dose lasts. Use 2m for two minutes.
+    Duration: 1m
+    # Potion levels start at zero. Use 0 for level I or 1 for level II.
     Amplifier: 2
 Item:
   Material: 'BEACON'

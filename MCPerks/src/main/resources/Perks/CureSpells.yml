@@ -1,8 +1,13 @@
+# Remove harmful effects such as poison, blindness and weakness on activation.
+# Limit caps how many times each player can activate this perk.
 Enabled: true
+# Set Limit to 0 to remove the per-player activation limit.
 Limit: 3
-CoolDown: 86400
+# Each player must wait 24h between uses. Set to 30m for a shorter cooldown.
+CoolDown: 24h
 Name: 'Cure Spells'
 Description: 'Take away all bad spells in the world.'
+# Players can be poisoned again immediately after the cure.
 Effects:
 - CureSpells
 Item:

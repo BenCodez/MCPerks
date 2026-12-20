@@ -13,15 +13,15 @@ import com.bencodez.mcperks.perk.Effect;
 
 class AutoBlockRefillResourceTest {
     @Test
-    void bundledDefinitionIsDisabledAndRecognized() throws Exception {
+    void bundledDefinitionIsEnabledAndRecognized() throws Exception {
         try (var stream = getClass().getResourceAsStream("/Perks/AutoBlockRefill.yml")) {
             assertNotNull(stream);
             var config = new YamlConfiguration();
             config.load(new InputStreamReader(stream, StandardCharsets.UTF_8));
-            assertEquals(Boolean.FALSE, config.get("Enabled"));
+            assertEquals(Boolean.TRUE, config.get("Enabled"));
             assertEquals(List.of("AutoBlockRefill"), config.getStringList("Effects"));
             assertSame(Effect.AutoBlockRefill, Effect.fromString(config.getStringList("Effects").get(0)));
-            assertEquals(60, config.getInt("TimeLasts"));
+            assertEquals("1m", config.getString("TimeLasts"));
         }
     }
 }

@@ -1,23 +1,14 @@
-# TempPermission perm
-
-# Wether perk is enabled
+# Grant the permission while the perk is active.
+# Replace MCPerks.test with the permission node you want to grant.
 Enabled: true
-
-# CoolDown to use perk after its been activated for user, in seconds
-# 86400 = 24 hours
-CoolDown: 86400
-
-# Time lasting in seconds
-TimeLasts: 60
-
-# Perk display name
+# Each player must wait 24h between uses. Set to 30m for a shorter cooldown.
+CoolDown: 24h
+# How long the perk stays active. Use 30s for half a minute.
+TimeLasts: 1m
 Name: 'Temp Permission'
-
-# Perk description
 Description: 'Gives a temporary permission'
-# Permissions list past :, use | between permissions if needed
+# Example for a temporary permission node: TempPermission:example.use
 Effects:
 - TempPermission:MCPerks.test
-    
 Item:
   Material: 'REDSTONE'

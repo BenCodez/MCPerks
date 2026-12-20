@@ -1,13 +1,15 @@
+# Double ordinary mob drops and add the items listed under SpecialDrops.
+# Use Bukkit material names under SpecialDrops to supply a custom drop list.
 Enabled: true
-TimeLasts: 60
-# You can now do IncreaseMobDrops:10 instead
-#PercentIncrease: 10
-CoolDown: 86400
+# How long the perk stays active. Use 30s for half a minute.
+TimeLasts: 1m
+# Each player must wait 24h between uses. Set to 30m for a shorter cooldown.
+CoolDown: 24h
 Name: 'Increase Mob Rare Drop'
 Description: 'Special effect on Mob drops for %TimeLasts% seconds.'
 Effects:
-- 'IncreaseMobDrops:10' # 10 percent
+- 'IncreaseMobDrops:10'
 Item:
   Material: 'ROTTEN_FLESH'
 SpecialDrops:
-#- IRON_SPADE
+# - IRON_INGOT

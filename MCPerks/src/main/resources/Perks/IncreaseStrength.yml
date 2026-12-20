@@ -1,9 +1,14 @@
+# Add the value after IncreaseStrength to the attack damage attribute.
+# TimeLasts controls how long the modifier stays active.
 Enabled: true
-CoolDown: 86400
-TimeLasts: 60
+# Each player must wait 24h between uses. Set to 30m for a shorter cooldown.
+CoolDown: 24h
+# How long the perk stays active. Use 30s for half a minute.
+TimeLasts: 1m
 Name: 'Increase strength'
 Description: 'Increase strength'
+# For example, IncreaseStrength:2 adds two points of attack damage.
 Effects:
-- 'IncreaseStrength:2' 
+- 'IncreaseStrength:2'
 Item:
   Material: 'GOLDEN_APPLE'

@@ -1,12 +1,17 @@
+# Allow flight in the worlds listed under FlyWorlds.
+# Replace the sample names with the exact world names on your server.
 Enabled: true
-CoolDown: 86400
-TimeLasts: 60
+# Each player must wait 24h between uses. Set to 30m for a shorter cooldown.
+CoolDown: 24h
+# How long the perk stays active. Use 30s for half a minute.
+TimeLasts: 1m
 Name: 'Fly'
 Description: 'Allow flight.'
 Effects:
 - Fly
 Item:
   Material: 'ELYTRA'
+# Add - world_the_end to allow flight in the default End world.
 FlyWorlds:
 - world
 - world_nether
