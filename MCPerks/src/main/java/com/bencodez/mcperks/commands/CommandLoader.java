@@ -431,7 +431,16 @@ public class CommandLoader {
 			}
 		});
 
-		plugin.getCommands().add(durationCommand(null));
+		plugin.getCommands()
+				.add(new CommandHandler(plugin, new String[] { "ActivatePerk", "(player)", "(perk)", "(duration)" },
+						"MCPerks.ActivatePerkLength", "Forcefully Activate Perk with a set length") {
+
+					@Override
+					public void execute(CommandSender sender, String[] args) {
+						Perk perk = plugin.getPerkHandler().getPerk(args[2]);
+						activateFor(sender, perk, args[1], args[3]);
+					}
+				});
 
 		plugin.getCommands().add(
 				new CommandHandler(plugin, new String[] { "ActivePerks" }, "MCPerks.ActivePerks", "See Active Perks") {
@@ -746,7 +755,16 @@ public class CommandLoader {
 				}
 			});
 
-			plugin.getCommands().add(durationCommand(perk.getPerk()));
+			plugin.getCommands().add(new CommandHandler(plugin, new String[] { perk.getPerk(), "(player)", "(duration)" },
+					"MCPerks.ActivatePerkLength", "Forcefully Activate Perk with a set length") {
+
+				@Override
+				public void execute(CommandSender sender, String[] args) {
+
+					Perk perk = plugin.getPerkHandler().getPerk(args[0]);
+					activateFor(sender, perk, args[1], args[2]);
+				}
+			});
 		}
 
 		// advancedcore commands
@@ -772,7 +790,8 @@ public class CommandLoader {
 	}
 
 	public void loadTabComplete() {
-		TabCompleteHandler.getInstance().addTabCompleteOption("(duration)", "30s", "1m", "1h30m", "24h");
+		// SimpleAPI needs the placeholder registered to match arbitrary durations.
+		TabCompleteHandler.getInstance().addTabCompleteOption("(duration)", new ArrayList<String>());
 		TabCompleteHandler.getInstance().addTabCompleteOption(
 				new TabCompleteHandle("(Perk)", ArrayUtils.convert(plugin.getPerkHandler().getLoadedPerks().keySet())) {
 
@@ -787,20 +806,6 @@ public class CommandLoader {
 					}
 				});
 
-	}
-
-	CommandHandler durationCommand(String shortcut) {
-		String[] pattern = shortcut == null
-				? new String[] { "ActivatePerk", "(player)", "(perk)", "(duration)" }
-				: new String[] { shortcut, "(player)", "(duration)" };
-		return new CommandHandler(plugin, pattern, "MCPerks.ActivatePerkLength",
-				"Forcefully activate a perk for a duration such as 90, 1h30m or 24h") {
-			@Override
-			public void execute(CommandSender sender, String[] args) {
-				Perk perk = plugin.getPerkHandler().getPerk(shortcut == null ? args[2] : args[0]);
-				activateFor(sender, perk, args[1], args[args.length - 1]);
-			}
-		};
 	}
 
 	private void activateFor(CommandSender sender, Perk perk, String target, String raw) {
