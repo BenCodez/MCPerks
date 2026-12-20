@@ -141,6 +141,8 @@ public class MCPerksMain extends AdvancedCorePlugin {
 		before.add(refill::reload);
 		pm.registerEvents(refill, this);
 
+		before.add(effects::beginVeinReload);
+		after.add(effects::endVeinReload);
 		if (Bukkit.getPluginManager().getPlugin("RoseStacker") != null) {
 			plugin.debug("Loading RoseStacker support");
 			pm.registerEvents(new RoseStackerListener(this), this);

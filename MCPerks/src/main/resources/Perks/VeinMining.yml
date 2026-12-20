@@ -1,0 +1,42 @@
+# Disabled example. Enable it before granting the perk.
+# On existing installs, copy this file to plugins/MCPerks/Perks/, then restart after enabling it to register the direct perk command.
+Enabled: false
+TimeLasts: 60
+CoolDown: 86400
+Name: 'Vein Mining'
+Description: 'Mine connected ore of the same type for %TimeLasts% seconds.'
+Effects:
+- 'VeinMining'
+Item:
+  Material: 'DIAMOND_PICKAXE'
+# Add VeinMining to PrecisionMode.Effects in Config.yml to suppress it
+# under the selected sneak condition. Placed metadata lasts only this session.
+VeinMining:
+  # Includes the block the player originally breaks.
+  MaxBlocks: 8
+  # Distance in block steps from the original block.
+  MaxDistance: 4
+  Materials:
+  - COAL_ORE
+  - DEEPSLATE_COAL_ORE
+  - COPPER_ORE
+  - DEEPSLATE_COPPER_ORE
+  - IRON_ORE
+  - DEEPSLATE_IRON_ORE
+  - GOLD_ORE
+  - DEEPSLATE_GOLD_ORE
+  - REDSTONE_ORE
+  - DEEPSLATE_REDSTONE_ORE
+  - LAPIS_ORE
+  - DEEPSLATE_LAPIS_ORE
+  - DIAMOND_ORE
+  - DEEPSLATE_DIAMOND_ORE
+  - EMERALD_ORE
+  - DEEPSLATE_EMERALD_ORE
+  - NETHER_GOLD_ORE
+  - NETHER_QUARTZ_ORE
+  - ANCIENT_DEBRIS
+  Tools:
+  - IRON_PICKAXE
+  - DIAMOND_PICKAXE
+  - NETHERITE_PICKAXE

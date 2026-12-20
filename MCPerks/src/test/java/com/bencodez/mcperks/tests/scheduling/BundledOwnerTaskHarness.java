@@ -23,11 +23,16 @@ public final class BundledOwnerTaskHarness {
 
     @SuppressWarnings("unchecked")
     public BundledOwnerTaskHarness(MCPerksMain plugin, boolean paper) {
+        this(plugin, paper, true);
+    }
+
+    @SuppressWarnings("unchecked")
+    public BundledOwnerTaskHarness(MCPerksMain plugin, boolean paper, boolean initialize) {
         Server server = mock(Server.class);
         when(plugin.getServer()).thenReturn(server);
         when(server.getScheduler()).thenReturn(nativeScheduler);
         lifecycle = new OwnerTaskLifecycleHarness(plugin);
-        OwnerTasks.initialize(plugin);
+        if (initialize) OwnerTasks.initialize(plugin);
         // Instantiate the selected facade's real default options when that API exists.
         // The released older facade has no options getter.
         FoliaLib folia = mock(FoliaLib.class, invocation -> {

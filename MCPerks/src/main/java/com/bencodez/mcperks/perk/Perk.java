@@ -78,7 +78,7 @@ public class Perk {
 
 	private boolean active;
 
-	private long experation;
+	private volatile long experation;
 
 	@Getter
 	private long scheduledExpiry;
@@ -155,7 +155,11 @@ public class Perk {
 	@Getter
 	private boolean clearModifiers;
 
+	@Getter
+	private final VeinOptions veinOptions;
+
 	public Perk(Perk perk) {
+		veinOptions = perk.veinOptions;
 		this.perk = perk.perk;
 		name = perk.name;
 		description = perk.description;
@@ -264,6 +268,8 @@ public class Perk {
 				invalid -> invalidDisabledWorldsOverride = invalid);
 		whitelistedBlocks = ConfigPerks.getInstance().getPerkWhiteListedBlocks(perk);
 		blacklistedBlocks = ConfigPerks.getInstance().getPerkBlackListedBlocks(perk);
+		veinOptions = effects.contains(Effect.VeinMining)
+				? VeinOptions.read(ConfigPerks.getInstance().getData(perk)) : null;
 		onlyGiveOnce = ConfigPerks.getInstance().getOnlyGiveOnce(perk);
 		disableCommands = ConfigPerks.getInstance().getDisableCommands(perk);
 
@@ -519,6 +525,12 @@ public class Perk {
 
 	public ArrayList<Effect> getEffects() {
 		return effects;
+	}
+
+	/** Tests the active grant without reloading its persisted expiry on a gameplay tick. */
+	public boolean hasUnexpiredActivation(long nowMillis) {
+		long endMillis = experation;
+		return endMillis < 0 || endMillis > nowMillis;
 	}
 
 	public long getExperation(MCPerksUser user) {

@@ -29,10 +29,15 @@ import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
-import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemDamageEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerItemHeldEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerToggleFlightEvent;
@@ -67,9 +72,11 @@ public class EffectListeners implements Listener {
 
 	private RightClickHarvest harvest;
 	private MCPerksMain plugin;
+	private final VeinMining veinMining;
 
 	public EffectListeners(MCPerksMain plugin) {
 		this.plugin = plugin;
+		this.veinMining = new VeinMining(plugin);
 	}
 
 	public EffectListeners(MCPerksMain plugin, RightClickHarvest harvest) {
@@ -156,6 +163,11 @@ public class EffectListeners implements Listener {
 			event.setCancelled(true);
 			return;
 		}
+	}
+
+	@EventHandler(priority = EventPriority.LOWEST)
+	public void onVeinOriginDrop(BlockDropItemEvent event) {
+		veinMining.confirm(event);
 	}
 
 	@EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -279,6 +291,7 @@ public class EffectListeners implements Listener {
 	@SuppressWarnings("deprecation")
 	void onBlockBreak(BlockBreakEvent event, Predicate<Block> isLog) {
 		Player player = event.getPlayer();
+		if (veinMining.isNativeBreak(player)) return;
 		if (!event.isCancelled()) {
 			if (harvest != null && harvest.handleBreak(event)) {
 				return;
@@ -401,6 +414,53 @@ public class EffectListeners implements Listener {
 			}
 		}
 
+		admitVein(event);
+	}
+
+	private void admitVein(BlockBreakEvent event) {
+		Player player = event.getPlayer();
+		if (!event.isCancelled() && plugin.getPerkHandler().effectActive(Effect.VeinMining,
+				player.getUniqueId().toString(), player.getWorld().getName())) {
+			veinMining.admit(event);
+		}
+	}
+
+	public void beginVeinReload() {
+		veinMining.beginReload();
+	}
+
+	public void endVeinReload() {
+		veinMining.endReload();
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onVeinSlotChange(PlayerItemHeldEvent event) {
+		veinMining.stop(event.getPlayer());
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onVeinHandSwap(PlayerSwapHandItemsEvent event) {
+		veinMining.stop(event.getPlayer());
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onVeinItemDrop(PlayerDropItemEvent event) {
+		veinMining.stop(event.getPlayer());
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onVeinInventoryClick(InventoryClickEvent event) {
+		if (event.getWhoClicked() instanceof Player player) veinMining.stop(player);
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onVeinInventoryDrag(InventoryDragEvent event) {
+		if (event.getWhoClicked() instanceof Player player) veinMining.stop(player);
+	}
+
+	@EventHandler
+	public void onVeinWorldChange(PlayerChangedWorldEvent event) {
+		veinMining.stop(event.getPlayer());
 	}
 
 	/**
@@ -421,6 +481,7 @@ public class EffectListeners implements Listener {
 	public void onDisconnect(PlayerQuitEvent event) {
 		Player player = event.getPlayer();
 		if (player != null) {
+			veinMining.stop(player);
 
 			if (plugin.getPerkHandler().effectActive(Effect.Fly, player.getUniqueId().toString(),
 					player.getWorld().getName())) {

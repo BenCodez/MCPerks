@@ -116,7 +116,9 @@ public enum Effect {
 
 	AllRepair,
 
-	RandomAllRepair;
+	RandomAllRepair,
+
+	VeinMining;
 
 	public static Effect fromString(String str) {
 		for (Effect eff : values()) {
