@@ -162,12 +162,24 @@ public class ConfigPerks {
 		return getData(perk).getString("Lang.PerkAlreayActive", Lang.getInstance().getPerkAlreayActive());
 	}
 
+	private int durationSeconds(String perk, String path, int fallback) {
+		Object value = getData(perk).get(path);
+		if (value == null) {
+			return fallback;
+		}
+		try {
+			return PerkDuration.seconds(value);
+		} catch (IllegalArgumentException | ArithmeticException ex) {
+			throw new IllegalArgumentException("Invalid duration in " + perk + ".yml at " + path + ": " + value, ex);
+		}
+	}
+
 	public int getPerkCoolDown(String perk) {
-		return getData(perk).getInt("CoolDown");
+		return durationSeconds(perk, "CoolDown", 0);
 	}
 
 	public int getPerkReActivateEffectsTimer(String perk) {
-		return getData(perk).getInt("ReActivateEffectsTimer", -1);
+		return durationSeconds(perk, "ReActivateEffectsTimer", -1);
 	}
 
 	@SuppressWarnings("deprecation")
@@ -282,7 +294,7 @@ public class ConfigPerks {
 	}
 
 	public int getPerkPotionDuraton(String perk, String potion) {
-		return getData(perk).getInt("Potions." + potion + ".Duration");
+		return durationSeconds(perk, "Potions." + potion + ".Duration", 0);
 	}
 
 	public int getPerkRequiredEnchantsLevel(String perk, String potion) {
@@ -464,7 +476,7 @@ public class ConfigPerks {
 	}
 
 	public int getPerkTimeLasts(String perk) {
-		return getData(perk).getInt("TimeLasts");
+		return durationSeconds(perk, "TimeLasts", 0);
 	}
 
 	public PerkSystemType getPerkType(String perk) {
@@ -577,7 +589,7 @@ public class ConfigPerks {
 	}
 
 	public int getPerkServerWideCoolDown(String perk) {
-		return getData(perk).getInt("GlobalCoolDown");
+		return durationSeconds(perk, "GlobalCoolDown", 0);
 	}
 
 }
