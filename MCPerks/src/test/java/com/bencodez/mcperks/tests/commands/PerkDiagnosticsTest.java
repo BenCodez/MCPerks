@@ -24,7 +24,10 @@ import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import com.bencodez.mcperks.scheduling.OwnerTasks;
+import com.bencodez.mcperks.tests.scheduling.OwnerTaskHarness;
 import org.junit.jupiter.api.Test;
 
 import com.bencodez.mcperks.MCPerksMain;
@@ -49,6 +52,13 @@ class PerkDiagnosticsTest {
 	private final CopyOnWriteArrayList<Perk> grants = new CopyOnWriteArrayList<>();
 	private final PerkDiagnostics command = new PerkDiagnostics(plugin);
 
+	private OwnerTaskHarness scheduler;
+
+	@AfterEach
+	void retire() {
+		OwnerTasks.shutdown(plugin);
+	}
+
 	@BeforeEach
 	void setUp() {
 		when(sender.hasPermission(PERMISSION)).thenReturn(true);
@@ -65,6 +75,38 @@ class PerkDiagnosticsTest {
 		when(player.getWorld()).thenReturn(world);
 		when(world.getName()).thenReturn("regular");
 		when(handler.getActivePerks()).thenReturn(grants);
+		when(plugin.isEnabled()).thenReturn(true);
+		scheduler = new OwnerTaskHarness(plugin, player, true);
+		org.mockito.Mockito.clearInvocations(plugin, server, player);
+	}
+
+	@Test
+	void checksTheSameSessionOnThePlayerOwnerBeforeInspecting() {
+		assertTrue(command.onCommand(sender, null, "mcperksdiagnose", new String[] {"Alex"}));
+		verify(player, never()).getWorld();
+		verify(player, never()).hasPermission(anyString());
+		verifyNoInteractions(handler);
+		when(server.getPlayerExact("Alex")).thenReturn(mock(Player.class));
+		scheduler.tasks.remove().run();
+		assertTrue(has("Player must be online"));
+		verifyNoInteractions(handler);
+	}
+
+	@Test
+	void playerReplyRechecksPermissionOnTheSendersOwner() {
+		Player admin = mock(Player.class);
+		when(admin.isValid()).thenReturn(true);
+		when(admin.isOnline()).thenReturn(true);
+		UUID id = UUID.randomUUID();
+		when(admin.getUniqueId()).thenReturn(id);
+		when(server.getPlayer(id)).thenReturn(admin);
+		when(admin.hasPermission(PERMISSION)).thenReturn(true);
+		assertTrue(command.onCommand(admin, null, "mcperksdiagnose", new String[] {"Alex"}));
+		scheduler.tasks.remove().run();
+		verify(admin, never()).sendMessage(anyString());
+		when(admin.hasPermission(PERMISSION)).thenReturn(false);
+		scheduler.tasks.remove().run();
+		verify(admin, never()).sendMessage(anyString());
 	}
 
 	@Test
@@ -279,6 +321,7 @@ class PerkDiagnosticsTest {
 
 	private void run(String... args) {
 		assertTrue(command.onCommand(sender, null, "mcperksdiagnose", args));
+		while (!scheduler.tasks.isEmpty()) scheduler.tasks.remove().run();
 	}
 
 	private boolean has(String fragment) {

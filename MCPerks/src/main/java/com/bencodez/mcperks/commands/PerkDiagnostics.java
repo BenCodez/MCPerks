@@ -18,6 +18,7 @@ import com.bencodez.mcperks.perk.Effect;
 import com.bencodez.mcperks.perk.Perk;
 import com.bencodez.mcperks.perk.PerkHandler;
 import com.bencodez.mcperks.perk.PerkSystemType;
+import com.bencodez.mcperks.scheduling.OwnerTasks;
 
 public final class PerkDiagnostics implements CommandExecutor {
 	private static final String PERMISSION = "MCPerks.Admin.Diagnose";
@@ -37,16 +38,41 @@ public final class PerkDiagnostics implements CommandExecutor {
 		if (args.length < 1 || args.length > 2) {
 			return false;
 		}
-		Player player = plugin.getServer().getPlayerExact(args[0]);
-		if (player == null || !player.isOnline()) {
+		String target = args[0];
+		String perkName = args.length == 2 ? args[1] : null;
+		Player player = plugin.getServer().getPlayerExact(target);
+		if (player == null) {
 			sender.sendMessage("Player must be online.");
 			return true;
 		}
-		inspect(sender, player, args.length == 2 ? args[1] : null);
+		Runnable offline = () -> reply(sender, List.of("Player must be online."));
+		OwnerTasks.run(plugin, player, () -> {
+			if (!player.isOnline() || plugin.getServer().getPlayerExact(target) != player) {
+				offline.run();
+				return;
+			}
+			List<String> lines = new ArrayList<>();
+			inspect(lines, player, perkName);
+			reply(sender, lines);
+		}, offline);
 		return true;
 	}
 
-	private void inspect(CommandSender sender, Player player, String perkName) {
+	private void reply(CommandSender sender, List<String> lines) {
+		if (!plugin.isEnabled()) return;
+		if (sender instanceof Player admin) {
+			OwnerTasks.run(plugin, admin, () -> {
+				if (admin.isOnline() && plugin.getServer().getPlayer(admin.getUniqueId()) == admin
+						&& admin.hasPermission(PERMISSION)) {
+					lines.forEach(admin::sendMessage);
+				}
+			}, () -> {});
+		} else {
+			lines.forEach(sender::sendMessage);
+		}
+	}
+
+	private void inspect(List<String> lines, Player player, String perkName) {
 		PerkHandler handler = plugin.getPerkHandler();
 		Map<String, String> configured = new TreeMap<>();
 		configured.putAll(handler.getUnloadedPerks());
@@ -54,11 +80,11 @@ public final class PerkDiagnostics implements CommandExecutor {
 		List<Perk> grants = new ArrayList<>(handler.getActivePerks());
 		String uuid = player.getUniqueId().toString();
 		String world = player.getWorld().getName();
-		sender.sendMessage("Perks for " + player.getName() + " in " + world);
+		lines.add("Perks for " + player.getName() + " in " + world);
 
 		if (perkName == null) {
-			sender.sendMessage("Configured perks: " + configured);
-			sender.sendMessage("Active grants for player: " + grants.stream()
+			lines.add("Configured perks: " + configured);
+			lines.add("Active grants for player: " + grants.stream()
 					.filter(perk -> perk.getEffectedPlayers().contains(uuid))
 					.map(perk -> perk.getPerk() + " (" + expiry(perk, System.currentTimeMillis()) + ")")
 					.toList());
@@ -73,7 +99,7 @@ public final class PerkDiagnostics implements CommandExecutor {
 		} else {
 			List<String> candidates = names.stream().filter(perkName::equalsIgnoreCase).toList();
 			if (candidates.size() > 1) {
-				sender.sendMessage("Enter an exact perk name. Matching names: " + candidates);
+				lines.add("Enter an exact perk name. Matching names: " + candidates);
 				return;
 			}
 			exactName = candidates.isEmpty() ? perkName : candidates.getFirst();
@@ -81,13 +107,13 @@ public final class PerkDiagnostics implements CommandExecutor {
 
 		Perk definition = handler.getLoadedPerks().get(exactName);
 		List<Perk> matching = grants.stream().filter(grant -> grant.getPerk().equals(exactName)).toList();
-		sender.sendMessage(exactName + " configuration: " + configured.getOrDefault(exactName, "no definition found"));
+		lines.add(exactName + " configuration: " + configured.getOrDefault(exactName, "no definition found"));
 		if (definition != null) {
 			String activationPermission = "MCPerks." + definition.getPerk();
 			if (!player.hasPermission(activationPermission) && !player.hasPermission("MCPerks.AllPerks")) {
-				sender.sendMessage("Missing self-activation permission: " + activationPermission + " or MCPerks.AllPerks");
+				lines.add("Missing self-activation permission: " + activationPermission + " or MCPerks.AllPerks");
 			}
-			describe(sender, "Configured definition", definition, world);
+			describe(lines, "Configured definition", definition, world);
 		}
 
 		boolean permissionScope = (definition != null && definition.getPerkType() == PerkSystemType.PERMISSION)
@@ -95,19 +121,19 @@ public final class PerkDiagnostics implements CommandExecutor {
 		if (permissionScope) {
 			String audiencePermission = PerkSystemType.PERMISSION.getPermissionRequired();
 			if (!audiencePermission.isBlank() && !player.hasPermission(audiencePermission)) {
-				sender.sendMessage("Missing current shared PERMISSION-scope permission: " + audiencePermission);
+				lines.add("Missing current shared PERMISSION-scope permission: " + audiencePermission);
 			}
 		}
 
 		if (matching.isEmpty()) {
-			sender.sendMessage("No active grant for this perk.");
+			lines.add("No active grant for this perk.");
 		}
 		long now = System.currentTimeMillis();
 		for (Perk grant : matching) {
 			boolean included = grant.getEffectedPlayers().contains(uuid);
-			sender.sendMessage("Active " + grant.getPerkType() + " grant, " + expiry(grant, now)
+			lines.add("Active " + grant.getPerkType() + " grant, " + expiry(grant, now)
 					+ ", " + (included ? "player in recipient list" : "player outside recipient list"));
-			describe(sender, "Active grant", grant, world);
+			describe(lines, "Active grant", grant, world);
 		}
 
 		Set<Effect> effects = new LinkedHashSet<>();
@@ -118,37 +144,37 @@ public final class PerkDiagnostics implements CommandExecutor {
 		for (Effect effect : effects) {
 			if (grants.stream().anyMatch(grant -> grant.hasEffect(effect)
 					&& grant.getEffectedPlayers().contains(uuid) && hasInvalidWorlds(grant))) {
-				sender.sendMessage(effect + " listener recipient/world check unavailable due to invalid DisabledWorlds.");
+				lines.add(effect + " listener recipient/world check unavailable due to invalid DisabledWorlds.");
 				continue;
 			}
 			boolean eligible = handler.effectActive(effect, uuid, world);
-			sender.sendMessage(effect + " passes listener recipient/world check (any grant): " + eligible);
+			lines.add(effect + " passes listener recipient/world check (any grant): " + eligible);
 			if (eligible && effect == Effect.Fly && !plugin.getEffectHandler().getFlyWorlds(uuid).contains(world)) {
-				sender.sendMessage("Fly world-change listener rejects this world under the selected grant's FlyWorlds.");
+				lines.add("Fly world-change listener rejects this world under the selected grant's FlyWorlds.");
 			}
 		}
 	}
 
-	private static void describe(CommandSender sender, String source, Perk perk, String world) {
+	private static void describe(List<String> lines, String source, Perk perk, String world) {
 		if (perk.isInvalidDisabledWorldsOverride()) {
-			sender.sendMessage(source + " invalid DisabledWorlds override: expected a list. Using global defaults.");
+			lines.add(source + " invalid DisabledWorlds override: expected a list. Using global defaults.");
 		}
 		String worldStatus = hasInvalidWorlds(perk) ? " (invalid configuration: expected world names)"
 				: perk.isNotInDisabledWorld(world) ? "" : " (current world disabled)";
-		sender.sendMessage(source + " effects: " + perk.getEffects() + " | Disabled worlds: "
+		lines.add(source + " effects: " + perk.getEffects() + " | Disabled worlds: "
 				+ perk.getDisabledWorlds() + worldStatus);
 		if (perk.hasEffect(Effect.TreeHarvest) || perk.hasEffect(Effect.AutoPlant)
 				|| perk.hasEffect(Effect.IncreaseMiningArea)) {
-			sender.sendMessage(source + " mining, tree harvest, and auto-plant restrictions | Tools: " + perk.getWhitelistedTools()
+			lines.add(source + " mining, tree harvest, and auto-plant restrictions | Tools: " + perk.getWhitelistedTools()
 					+ " | Allowed blocks: " + perk.getWhitelistedBlocks()
 					+ " | Denied blocks: " + perk.getBlacklistedBlocks()
 					+ " | Required enchantments: " + perk.getRequiredEnchants());
 		}
 		if (perk.hasEffect(Effect.Fortune)) {
-			sender.sendMessage(source + " Fortune blocks: " + perk.getBlocks());
+			lines.add(source + " Fortune blocks: " + perk.getBlocks());
 		}
 		if (perk.hasEffect(Effect.Fly)) {
-			sender.sendMessage(source + " Fly worlds: " + perk.getFlyWorlds());
+			lines.add(source + " Fly worlds: " + perk.getFlyWorlds());
 		}
 	}
 

@@ -158,6 +158,7 @@ public class MCPerksMain extends AdvancedCorePlugin {
 		commandLoader.loadCommands();
 
 		getCommand("mcperks").setExecutor(new CommandMCPerks());
+		com.bencodez.mcperks.scheduling.OwnerTasks.initialize(this);
 		getCommand("mcperksdiagnose").setExecutor(new PerkDiagnostics(this));
 		getCommand("mcperks").setTabCompleter(new MCPerksTabCompleter());
 
