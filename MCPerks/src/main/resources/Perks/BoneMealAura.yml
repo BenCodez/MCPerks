@@ -1,3 +1,6 @@
+# Apply bone meal to nearby plants as the player moves.
+# The number after BoneMealAura controls the search radius in blocks.
+# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
 TimeLasts: 60
 CoolDown: 86400

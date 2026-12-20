@@ -1,3 +1,6 @@
+# Use furnace recipes to smelt eligible block drops automatically.
+# Try mining iron ore to check the result with your server's recipes.
+# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
 TimeLasts: 60
 CoolDown: 86400

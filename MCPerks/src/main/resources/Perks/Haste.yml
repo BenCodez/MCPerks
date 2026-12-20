@@ -1,3 +1,6 @@
+# Apply a mining speed potion. Duration is in seconds.
+# Amplifier starts at zero, so 2 gives level III.
+# CoolDown is in seconds. 86400 seconds is one day.
 Enabled: true
 CoolDown: 86400
 Name: 'Haste'

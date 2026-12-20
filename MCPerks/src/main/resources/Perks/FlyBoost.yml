@@ -1,3 +1,6 @@
+# While gliding with an elytra, left-click the air with an empty hand.
+# The boost follows the direction the player is looking.
+# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
 CoolDown: 86400
 TimeLasts: 60

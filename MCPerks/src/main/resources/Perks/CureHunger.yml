@@ -1,3 +1,5 @@
+# Fill the food bar once on activation. Hunger can decrease again afterward.
+# CoolDown is in seconds. 86400 seconds is one day.
 Enabled: true
 CoolDown: 86400
 Name: 'Cure Hunger'

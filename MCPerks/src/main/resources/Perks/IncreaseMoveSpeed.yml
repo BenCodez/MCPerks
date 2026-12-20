@@ -1,3 +1,6 @@
+# Modify the movement speed attribute while active. MoveSpeed uses a scalar.
+# The potion settings under Item describe the menu icon. See Speed.yml for a potion effect.
+# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
 CoolDown: 86400
 TimeLasts: 60
@@ -9,6 +12,5 @@ Item:
   Material: 'POTION'
   Potions:
     SPEED:
-      # Should match time lasts for info to be correct
       Duration: 60
       Amplifier: 1

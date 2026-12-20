@@ -1,13 +1,13 @@
+# The number after HeadDropper sets the percentage chance of a head drop.
+# BlackListedMobs excludes entity types even when the chance succeeds.
+# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
 TimeLasts: 60
-# No longer set here
-#PercentIncrease: 50
 CoolDown: 86400
 Name: 'Head Dropper'
 Description: 'Give a chance for heads to drop for %TimeLasts% seconds.'
 Effects:
 - 'HeadDropper:50'
-# Blacklisted mobs
 BlackListedMobs:
 - WITHER_SKELETON
 Item:

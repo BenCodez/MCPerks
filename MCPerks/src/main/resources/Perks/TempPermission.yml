@@ -1,23 +1,12 @@
-# TempPermission perm
-
-# Wether perk is enabled
+# Grant a temporary permission for TimeLasts seconds.
+# Replace MCPerks.test with the permission node you want to grant.
+# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
-
-# CoolDown to use perk after its been activated for user, in seconds
-# 86400 = 24 hours
 CoolDown: 86400
-
-# Time lasting in seconds
 TimeLasts: 60
-
-# Perk display name
 Name: 'Temp Permission'
-
-# Perk description
 Description: 'Gives a temporary permission'
-# Permissions list past :, use | between permissions if needed
 Effects:
 - TempPermission:MCPerks.test
-    
 Item:
   Material: 'REDSTONE'

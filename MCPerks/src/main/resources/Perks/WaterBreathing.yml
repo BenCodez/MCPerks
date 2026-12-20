@@ -1,3 +1,5 @@
+# Prevent drowning damage while active. The air meter can still decrease.
+# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
 TimeLasts: 60
 CoolDown: 86400

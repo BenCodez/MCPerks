@@ -1,9 +1,12 @@
+# Add the value after IncreaseStrength to the attack damage attribute.
+# The modifier lasts for TimeLasts seconds.
+# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
 CoolDown: 86400
 TimeLasts: 60
 Name: 'Increase strength'
 Description: 'Increase strength'
 Effects:
-- 'IncreaseStrength:2' 
+- 'IncreaseStrength:2'
 Item:
   Material: 'GOLDEN_APPLE'

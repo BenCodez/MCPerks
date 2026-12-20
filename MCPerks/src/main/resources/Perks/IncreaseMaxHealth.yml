@@ -1,9 +1,12 @@
+# Add health points for the duration of the perk. Two points equal one heart.
+# IncreaseMaxHealth:10 adds five hearts of capacity.
+# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
 CoolDown: 86400
 TimeLasts: 60
 Name: 'Increase max health'
 Description: 'Increase max health'
 Effects:
-- 'IncreaseMaxHealth:10' 
+- 'IncreaseMaxHealth:10'
 Item:
   Material: 'GOLDEN_APPLE'

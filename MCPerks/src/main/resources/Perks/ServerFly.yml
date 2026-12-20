@@ -1,3 +1,6 @@
+# Allow flight in the worlds listed under FlyWorlds.
+# Replace the sample names with the exact world names on your server.
+# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
 CoolDown: 86400
 TimeLasts: 60

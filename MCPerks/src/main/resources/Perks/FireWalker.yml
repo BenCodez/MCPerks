@@ -1,3 +1,5 @@
+# Prevent damage from lava, direct fire contact and burning while active.
+# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
 TimeLasts: 60
 CoolDown: 86400

@@ -1,9 +1,11 @@
+# Right-click a grass block with bone meal to grow flowers nearby.
+# The number after Florist sets the radius. See UnderWaterFlorist.yml for water.
+# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
 TimeLasts: 60
 CoolDown: 86400
 Name: 'Florist'
 Description: 'Give bonemeal a more flowery touch.'
-# 2 - radius of effect
 Effects:
 - Florist:2
 Item:

@@ -1,3 +1,6 @@
+# Protect recipients from damage while the perk is active.
+# Choose the recipient scope carefully before granting this on a PvP server.
+# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
 CoolDown: 86400
 TimeLasts: 60

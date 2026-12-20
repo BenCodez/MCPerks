@@ -1,3 +1,6 @@
+# Reduce incoming damage based on the armor pieces the player wears.
+# Each equipped piece contributes to the reduction.
+# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
 TimeLasts: 60
 CoolDown: 86400

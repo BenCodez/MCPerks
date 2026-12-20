@@ -1,3 +1,6 @@
+# Apply a speed potion. Duration is in seconds and amplifier 0 gives level I.
+# For an attribute modifier instead, see IncreaseMoveSpeed.yml.
+# CoolDown is in seconds. 86400 seconds is one day.
 Enabled: true
 CoolDown: 86400
 Name: 'Speed'

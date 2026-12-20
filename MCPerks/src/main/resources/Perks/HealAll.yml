@@ -1,3 +1,6 @@
+# Restore recipients to their maximum health on activation.
+# Limit counts activations per player. The configured perk scope selects recipients.
+# CoolDown is in seconds. 86400 seconds is one day.
 Enabled: true
 Limit: 3
 PercentIncrease: 50

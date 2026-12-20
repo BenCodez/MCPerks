@@ -1,3 +1,6 @@
+# Apply invisibility to recipients. Duration is in seconds.
+# Armor and held items may still be visible.
+# CoolDown is in seconds. 86400 seconds is one day.
 Enabled: true
 CoolDown: 86400
 Name: 'Invisibility'

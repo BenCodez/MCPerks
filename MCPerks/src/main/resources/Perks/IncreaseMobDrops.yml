@@ -1,13 +1,14 @@
+# Double ordinary mob drops and add the items listed under SpecialDrops.
+# Use Bukkit material names under SpecialDrops to supply a custom drop list.
+# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
 TimeLasts: 60
-# You can now do IncreaseMobDrops:10 instead
-#PercentIncrease: 10
 CoolDown: 86400
 Name: 'Increase Mob Rare Drop'
 Description: 'Special effect on Mob drops for %TimeLasts% seconds.'
 Effects:
-- 'IncreaseMobDrops:10' # 10 percent
+- 'IncreaseMobDrops:10'
 Item:
   Material: 'ROTTEN_FLESH'
 SpecialDrops:
-#- IRON_SPADE
+# - IRON_INGOT

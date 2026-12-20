@@ -1,3 +1,6 @@
+# Remove harmful effects such as poison, blindness and weakness on activation.
+# Limit caps how many times each player can activate this perk.
+# CoolDown is in seconds. 86400 seconds is one day.
 Enabled: true
 Limit: 3
 CoolDown: 86400

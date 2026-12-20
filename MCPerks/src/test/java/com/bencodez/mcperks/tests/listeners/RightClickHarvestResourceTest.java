@@ -13,12 +13,12 @@ import com.bencodez.mcperks.perk.Effect;
 
 class RightClickHarvestResourceTest {
     @Test
-    void bundledDefinitionIsDisabledAndRecognized() throws Exception {
+    void bundledDefinitionIsEnabledAndRecognized() throws Exception {
         try (var stream = getClass().getResourceAsStream("/Perks/RightClickHarvest.yml")) {
             assertNotNull(stream);
             var config = new YamlConfiguration();
             config.load(new InputStreamReader(stream, StandardCharsets.UTF_8));
-            assertEquals(Boolean.FALSE, config.get("Enabled"));
+            assertEquals(Boolean.TRUE, config.get("Enabled"));
             assertEquals(List.of("RightClickHarvest"), config.getStringList("Effects"));
             assertSame(Effect.RightClickHarvest, Effect.fromString(config.getStringList("Effects").get(0)));
             assertEquals(60, config.getInt("TimeLasts"));

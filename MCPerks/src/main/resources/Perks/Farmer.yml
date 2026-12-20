@@ -1,3 +1,7 @@
+# Add drops when harvesting wheat, carrots, potatoes or beetroot.
+# Farmer:100 adds 100 percent of the original amount as a bonus.
+# Add Farmer to PrecisionMode.Effects to suppress it under the configured sneak condition.
+# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
 TimeLasts: 60
 CoolDown: 86400

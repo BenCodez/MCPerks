@@ -1,6 +1,9 @@
-# Disabled example. Enable it before granting the perk.
-# On existing installs, copy this file to plugins/MCPerks/Perks/, then restart after enabling it to register the direct perk command.
-Enabled: false
+# Mine connected blocks of the same ore type in survival. Blocks must share a face.
+# Materials and Tools use Bukkit names. The tool must also be suitable for the ore.
+# Placed ore is skipped while its placement metadata is present.
+# Add VeinMining to PrecisionMode.Effects to suppress it under the configured sneak condition.
+# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
+Enabled: true
 TimeLasts: 60
 CoolDown: 86400
 Name: 'Vein Mining'
@@ -9,12 +12,10 @@ Effects:
 - 'VeinMining'
 Item:
   Material: 'DIAMOND_PICKAXE'
-# Add VeinMining to PrecisionMode.Effects in Config.yml to suppress it
-# under the selected sneak condition. Placed metadata lasts only this session.
 VeinMining:
-  # Includes the block the player originally breaks.
+  # Total blocks, including the original ore. Maximum 32.
   MaxBlocks: 8
-  # Distance in block steps from the original block.
+  # Maximum distance from the original block, capped at 8.
   MaxDistance: 4
   Materials:
   - COAL_ORE

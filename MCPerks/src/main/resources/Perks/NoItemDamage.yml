@@ -1,3 +1,5 @@
+# Prevent durability loss while active. Existing damage stays on the item.
+# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
 TimeLasts: 60
 CoolDown: 86400

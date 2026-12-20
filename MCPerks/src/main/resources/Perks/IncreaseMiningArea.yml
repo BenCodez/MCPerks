@@ -1,3 +1,7 @@
+# Mine a wider area around the selected block. A radius of 1 gives a 3 by 3 area.
+# Use WhitelistedTools to limit tools and the block lists to limit target materials.
+# Add IncreaseMiningArea to PrecisionMode.Effects to suppress it under the configured sneak condition.
+# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
 TimeLasts: 60
 CoolDown: 86400
@@ -10,6 +14,6 @@ Item:
 WhitelistedTools: []
 WhitelistedBlocks: []
 BlacklistedBlocks: []
-# Required enchants on tools
-#RequiredEnchants:
-#  unbreaking: 3
+# Require this exact enchantment level on the tool.
+# RequiredEnchants:
+#   unbreaking: 3

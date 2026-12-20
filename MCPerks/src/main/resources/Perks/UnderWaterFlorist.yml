@@ -1,3 +1,6 @@
+# Right-click a block with water directly above it using bone meal.
+# The number after UnderWaterFlorist sets the growth radius.
+# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
 TimeLasts: 60
 CoolDown: 86400

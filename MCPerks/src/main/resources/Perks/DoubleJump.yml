@@ -1,3 +1,6 @@
+# Use the flight toggle in midair to perform a second jump.
+# Test alongside any other plugin that changes player flight.
+# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
 TimeLasts: 60
 PercentIncrease: 100

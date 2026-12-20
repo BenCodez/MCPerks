@@ -1,5 +1,6 @@
-# This perk may not work perfectly
-# MCMMO is tricky to work with
+# Requires mcMMO. McmmoXP:100 adds 100 percent to eligible skill XP.
+# Uncomment MCMMOSkills below to restrict the bonus to the listed skills.
+# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
 TimeLasts: 60
 CoolDown: 86400
@@ -7,8 +8,7 @@ Name: 'MCMMO XP Increase'
 Description: 'Give yourself increase MCMMO XP for %TimeLasts% seconds.'
 Effects:
 - 'McmmoXP:100'
-# Skills that get experaince gain
-#MCMMOSkills:
-#- MINING
+# MCMMOSkills:
+# - MINING
 Item:
   Material: 'EXPERIENCE_BOTTLE'

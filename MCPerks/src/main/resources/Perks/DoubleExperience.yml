@@ -1,3 +1,6 @@
+# Scale the experience dropped by mobs. The number is a percentage of normal XP.
+# Use 200 for twice the normal amount or 150 for one and a half times.
+# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
 TimeLasts: 60
 CoolDown: 86400

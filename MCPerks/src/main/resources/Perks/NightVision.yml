@@ -1,3 +1,6 @@
+# Apply night vision. Duration is in seconds.
+# Use Duration to change how long the potion lasts.
+# CoolDown is in seconds. 86400 seconds is one day.
 Enabled: true
 CoolDown: 86400
 Name: 'Night Vision'

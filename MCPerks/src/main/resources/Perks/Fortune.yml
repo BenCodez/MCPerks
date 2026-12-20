@@ -1,3 +1,7 @@
+# Add extra drops only for materials in Blocks. Use Bukkit material names.
+# Fortune:100 adds 100 percent. List deepslate variants separately if desired.
+# Add Fortune to PrecisionMode.Effects to suppress it under the configured sneak condition.
+# TimeLasts and CoolDown are in seconds. 86400 seconds is one day.
 Enabled: true
 TimeLasts: 60
 CoolDown: 86400
