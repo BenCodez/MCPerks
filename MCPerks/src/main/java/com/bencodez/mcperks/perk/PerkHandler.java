@@ -212,8 +212,19 @@ public class PerkHandler {
 			}
 		}
 
-		plugin.getEffectHandler().activate(clone, user);
+		// A command or reward may be irreversible even if a subsequent effect fails.
+		// Validate before crossing that boundary, then retain expiry for partial grants.
+		if (clone.getEffects().contains(null)) {
+			throw new IllegalArgumentException("Unknown effect for " + clone.getPerk());
+		}
+		EffectHandler effects = java.util.Objects.requireNonNull(plugin.getEffectHandler());
 		granted.run();
+		RuntimeException partialFailure = null;
+		try {
+			effects.activate(clone, user);
+		} catch (RuntimeException failure) {
+			partialFailure = failure;
+		}
 		if (clone.isTimed()) {
 			clone.setActive(true);
 			if (!clone.isLastForever()) {
@@ -232,6 +243,9 @@ public class PerkHandler {
 			activePerks.add(clone);
 		}
 
+		if (partialFailure != null) {
+			throw partialFailure;
+		}
 		if (clone.getReActivateEffectsTimer() > 0) {
 			final Perk clonedFinal = clone;
 			timer.scheduleAtFixedRate(new TimerTask() {

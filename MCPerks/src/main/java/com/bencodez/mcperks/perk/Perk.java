@@ -877,7 +877,7 @@ public class Perk {
 		} else if (limited) {
 			user.addActivation(-1);
 		}
-		// Commit once effects have been applied. Later notification failures must not refund a grant.
+		// Only failures before effect dispatch are safe to refund.
 		var granted = new java.util.concurrent.atomic.AtomicBoolean();
 		try {
 			activater = user;

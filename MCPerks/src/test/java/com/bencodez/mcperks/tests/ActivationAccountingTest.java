@@ -80,4 +80,30 @@ class ActivationAccountingTest {
 		assertTrue(handler.enqueue(next, second));
 		assertEquals(java.util.List.of(first, second), new java.util.ArrayList<>(handler.que.values()));
 	}
+
+	@Test
+	void refundsOnlyBeforeDispatch() throws Exception {
+		var main = mock(com.bencodez.mcperks.MCPerksMain.class, RETURNS_DEEP_STUBS);
+		var perk = mock(Perk.class);
+		var field = Perk.class.getDeclaredField("plugin");
+		field.setAccessible(true);
+		field.set(perk, main);
+		when(perk.getPerk()).thenReturn("Rewards");
+		when(user.getActivations()).thenReturn(2);
+		when(main.getConfigFile().getLimitActivations()).thenReturn(true);
+		var handler = main.getPerkHandler();
+		when(handler.getActivePerks()).thenReturn(new java.util.concurrent.CopyOnWriteArrayList<>());
+		doCallRealMethod().when(perk).runPerkPerk(user, false);
+		doThrow(new IllegalArgumentException("before dispatch")).doAnswer(call -> {
+			call.getArgument(4, Runnable.class).run();
+			throw new IllegalStateException("second effect failed");
+		}).when(handler).activePerk(eq(perk), eq(user), anyInt(), isNull(), any(Runnable.class));
+		assertThrows(IllegalArgumentException.class, () -> perk.runPerkPerk(user, false));
+		verify(user).addActivation(1);
+		verify(user, never()).setPerkCoolDown(eq(perk), anyLong());
+		assertThrows(IllegalStateException.class, () -> perk.runPerkPerk(user, false));
+		verify(user, times(2)).addActivation(-1);
+		verify(user, times(1)).addActivation(1);
+		verify(user).setPerkCoolDown(eq(perk), anyLong());
+	}
 }
