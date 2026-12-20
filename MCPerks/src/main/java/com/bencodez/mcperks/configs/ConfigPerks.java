@@ -486,8 +486,8 @@ public class ConfigPerks {
 		}
 		if ("TOWNY".equalsIgnoreCase(type) && Bukkit.getPluginManager().getPlugin("Towny") == null) {
 			plugin.getLogger().severe("*** MCPerks WARNING *** " + perk
-					+ " requires Towny, which is missing. Falling back to ALL players on the server.");
-			return PerkSystemType.ALL;
+					+ " requires Towny, which is missing. Its explicit TOWNY scope cannot be applied.");
+			throw new IllegalArgumentException("Towny required for explicit TOWNY scope in " + perk);
 		}
 		return PerkSystemType.getType(type);
 	}
