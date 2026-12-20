@@ -199,6 +199,13 @@ public class PerkHandler {
 			}
 		}
 
+		if (timestamp != null && clone.isOnlyGiveOnce()) {
+			String path = "OfflinePerk." + user.getUUID() + "." + clone.getPerk() + ".Recipients";
+			var data = plugin.getMcperksServerData().getData();
+			if (data.isList(path)) clone.restoreRecipients(data.getStringList(path));
+			clone.deferOfflineCommands();
+		}
+
 		// countdown effects
 		if (clone.getTime() > 0) {
 			for (Integer time : times) {
@@ -768,7 +775,9 @@ public class PerkHandler {
 		grant.setTime(seconds);
 		// Never replay one-shot actions or change the shared definition on restart.
 		ArrayList<Effect> ongoing = new ArrayList<>(grant.getEffects());
-		ongoing.removeAll(java.util.List.of(Effect.Commands, Effect.GlobalCommands, Effect.Rewards,
+		// Shutdown ran DisableCommands for a paired capability. Restore its enable side.
+		if (grant.getDisableCommands().isEmpty()) ongoing.removeIf(effect -> effect == Effect.Commands);
+		ongoing.removeAll(java.util.List.of(Effect.GlobalCommands, Effect.Rewards,
 				Effect.HealAll, Effect.CureHunger, Effect.CureSpells));
 		grant.setEffects(ongoing);
 		return seconds;

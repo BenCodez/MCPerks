@@ -4,6 +4,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import org.junit.jupiter.api.Test;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import com.bencodez.mcperks.MCPerksMain;
+import com.bencodez.advancedcore.api.misc.MiscUtils;
 
 import com.bencodez.mcperks.perk.*;
 import com.bencodez.mcperks.configs.*;
@@ -42,7 +46,7 @@ class DurationUnitsTest {
 		method.setAccessible(true);
 		Perk grant = mock(Perk.class);
 		var effects = new java.util.ArrayList<>(java.util.List.of(Effect.Fortune, Effect.Commands,
-				Effect.GlobalCommands, Effect.Rewards));
+				Effect.GlobalCommands, Effect.Rewards, Effect.Commands));
 		when(grant.getEffects()).thenReturn(effects);
 		when(grant.getTime()).thenReturn(-1);
 		assertEquals(0, method.invoke(null, grant, 1000L, 1000L));
@@ -50,6 +54,46 @@ class DurationUnitsTest {
 		assertEquals(5, method.invoke(null, grant, 5500L, 1000L));
 		verify(grant).setTime(5);
 		verify(grant).setEffects(new java.util.ArrayList<>(java.util.List.of(Effect.Fortune)));
-		assertEquals(4, effects.size());
+		assertEquals(5, effects.size());
+
+		when(grant.getDisableCommands()).thenReturn(new java.util.ArrayList<>(java.util.List.of("ability off")));
+		assertEquals(5, method.invoke(null, grant, 5500L, 1000L));
+		verify(grant).setEffects(new java.util.ArrayList<>(java.util.List.of(Effect.Fortune, Effect.Commands, Effect.Commands)));
+		assertEquals(5, effects.size());
+	}
+
+	@Test
+	void offlinePairedCommandsResumeOnceAfterPermissionCheck() throws Exception {
+		MCPerksMain previous = MCPerksMain.plugin;
+		try (var config = mockStatic(ConfigPerks.class); var bukkit = mockStatic(Bukkit.class);
+				var utils = mockStatic(MiscUtils.class)) {
+			MCPerksMain.plugin = mock(MCPerksMain.class, RETURNS_DEEP_STUBS);
+			ConfigPerks data = mock(ConfigPerks.class);
+			config.when(ConfigPerks::getInstance).thenReturn(data);
+			when(data.getPerkDescription(anyString())).thenReturn("");
+			when(data.getPerkEffects("paired")).thenReturn(new java.util.ArrayList<>(java.util.List.of("Commands")));
+			Player player = mock(Player.class);
+			var id = java.util.UUID.randomUUID();
+			when(player.getUniqueId()).thenReturn(id);
+			MiscUtils misc = mock(MiscUtils.class);
+			utils.when(MiscUtils::getInstance).thenReturn(misc);
+			Perk grant = new Perk("paired");
+			var type = Perk.class.getDeclaredField("perkType");
+			type.setAccessible(true);
+			type.set(grant, PerkSystemType.PERMISSION);
+			grant.setActive(true);
+			grant.getEffectedPlayers().add(id.toString());
+			var defer = Perk.class.getDeclaredMethod("deferOfflineCommands");
+			defer.setAccessible(true);
+			defer.invoke(grant);
+			bukkit.when(() -> Bukkit.getPlayer(id)).thenReturn(player);
+			grant.resumePairedCommands(player, false);
+			verifyNoInteractions(misc);
+			grant.resumePairedCommands(player, true);
+			grant.resumePairedCommands(player, true);
+			verify(misc).executeConsoleCommands(eq(player), eq(grant.getCommands()), any(), eq(false));
+		} finally {
+			MCPerksMain.plugin = previous;
+		}
 	}
 }
