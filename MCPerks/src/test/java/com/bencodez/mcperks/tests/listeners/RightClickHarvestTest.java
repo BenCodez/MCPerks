@@ -128,6 +128,33 @@ class RightClickHarvestTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"[],AIR,true", "[],STICK,true", "[HOES],AIR,false", "[HOES],STICK,false",
+            "[HOES],DIAMOND_HOE,true", "'[HOES, AIR]',AIR,true", "'[HOES, AIR]',STICK,false",
+            "'[HOES, AIR]',WOODEN_HOE,true", "[IRON_HOE],DIAMOND_HOE,false"})
+    void toolOptionsApplyToActualHarvest(String tools, Material held, boolean allowed) throws Exception {
+        var config = new org.bukkit.configuration.file.YamlConfiguration();
+        config.loadFromString("WhitelistedTools: " + tools);
+        var loader = mock(com.bencodez.mcperks.configs.ConfigPerks.class);
+        when(loader.getData("Crop")).thenReturn(config);
+        when(loader.getPerkWhiteListedTools("Crop")).thenCallRealMethod();
+        var whitelist = loader.getPerkWhiteListedTools("Crop");
+        when(perk.getWhitelistedTools()).thenReturn(whitelist);
+        when(tool.getType()).thenReturn(held);
+        when(tool.getAmount()).thenReturn(held == Material.AIR ? 0 : 1);
+        listener.onInteract(click());
+        if (allowed) {
+            runPending();
+            verify(player).breakBlock(block);
+            verify(block).setBlockData(sprout, false);
+            assertNull(seed.get());
+        } else {
+            assertTrue(scheduler.timers.isEmpty());
+            verify(player, never()).breakBlock(block);
+            assertNotNull(seed.get());
+        }
+    }
+
+    @ParameterizedTest
     @CsvSource({"WHEAT,WHEAT_SEEDS,7", "CARROTS,CARROT,7", "POTATOES,POTATO,7",
             "BEETROOTS,BEETROOT_SEEDS,3", "NETHER_WART,NETHER_WART,3"})
     void matureCropBreaksOnceAndUsesOneSeed(Material cropType, Material seedType, int maxAge) {

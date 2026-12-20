@@ -14,7 +14,8 @@ Effects:
 - 'RightClickHarvest'
 # HOES accepts every hoe available on this server, including copper on newer versions.
 # To limit the tools, use WhitelistedTools: [IRON_HOE, DIAMOND_HOE]
-# An empty list allows any item or an empty hand.
+# To also allow an empty main hand, use WhitelistedTools: [HOES, AIR]
+# To allow any item or an empty main hand, use WhitelistedTools: []
 WhitelistedTools: [HOES]
 Item:
   Material: 'IRON_HOE'
