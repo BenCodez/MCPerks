@@ -1,0 +1,107 @@
+"""Boot one disposable, loopback-only server per scenario, always tear down."""
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import queue
+import shutil
+import subprocess
+import sys
+import threading
+import time
+
+from client import play
+from prepare import ROOT
+
+
+def fixture(directory):
+    plugins = directory / "plugins"
+    perks = plugins / "MCPerks/Perks"
+    perks.mkdir(parents=True)
+    shutil.copy("MCPerks/target/MCPerks.jar", plugins)
+    shutil.copy(ROOT / "LiveProbe.jar", plugins)
+    resources = Path("MCPerks/src/main/resources")
+    config = (resources / "Config.yml").read_text()
+    (plugins / "MCPerks/Config.yml").write_text(config)
+    grant = (resources / "Perks/TempPermission.yml").read_text()
+    (perks / "LiveGrant.yml").write_text(grant.replace("MCPerks.test", "live.temporary"))
+    (directory / "eula.txt").write_text("eula=true\n")
+    (directory / "server.properties").write_text("""server-ip=127.0.0.1
+server-port=25565
+online-mode=false
+enforce-secure-profile=false
+network-compression-threshold=-1
+enable-rcon=false
+enable-query=false
+spawn-protection=0
+view-distance=3
+simulation-distance=3
+level-type=minecraft:flat
+difficulty=peaceful
+generate-structures=false
+""")
+
+
+def boot(directory, scenario):
+    command = ["java", "-Xmx3G", "-XX:ActiveProcessorCount=2", "-Dlive.scenario=" + scenario,
+               "-jar", str(ROOT / "server.jar"), "nogui"]
+    lines = queue.Queue()
+    with subprocess.Popen(command, cwd=directory, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, text=True, errors="replace") as server:
+        def capture():
+            with (ROOT / (scenario + ".log")).open("w") as log:
+                for line in server.stdout:
+                    log.write(line)
+                    print(line, end="", flush=True)
+                    lines.put(line)
+                lines.put(None)
+
+        reader = threading.Thread(target=capture, daemon=True)
+        reader.start()
+        pool = ThreadPoolExecutor(max_workers=1)
+        client = None
+        deadline = time.monotonic() + 300
+        passed = False
+        try:
+            while time.monotonic() < deadline:
+                if client and client.done():
+                    client.result()
+                    raise RuntimeError("player left")
+                try:
+                    line = lines.get(timeout=1)
+                except queue.Empty:
+                    continue
+                if line is None:
+                    raise RuntimeError("server stopped before completing " + scenario)
+                if "PROBE_FAILED" in line or "Could not pass event" in line or "Error occurred while enabling" in line:
+                    raise RuntimeError(line)
+                if client is None and "Done (" in line and "For help" in line:
+                    client = pool.submit(play, ROOT)
+                    deadline = time.monotonic() + 75
+                if client and "[LiveProbe] PROBE_PASSED " + scenario in line:
+                    passed = True
+                    break
+            if not passed:
+                raise TimeoutError(scenario)
+        finally:
+            if server.poll() is None:
+                try:
+                    server.stdin.write("stop\n")
+                    server.stdin.flush()
+                    server.wait(timeout=60)
+                except (BrokenPipeError, subprocess.TimeoutExpired):
+                    server.kill()
+                    server.wait()
+            reader.join(timeout=10)
+            pool.shutdown(wait=True)
+        if server.returncode != 0:
+            raise RuntimeError(f"Server exited {server.returncode}")
+        log = (ROOT / (scenario + ".log")).read_text()
+        for failure in ("Error occurred while disabling", "generated an exception", "Could not pass event"):
+            if failure in log:
+                raise RuntimeError(failure)
+
+
+if __name__ == "__main__":
+    case = sys.argv[1]
+    work = ROOT / case
+    fixture(work)
+    boot(work, case)
