@@ -1,0 +1,39 @@
+package com.bencodez.mcperks.tests;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+import org.junit.jupiter.api.Test;
+
+import com.bencodez.mcperks.perk.*;
+import com.bencodez.mcperks.configs.*;
+
+class ConfigValidationTest {
+	@Test
+	void permissionDeniedBeforeReadingFiles() {
+		var main = mock(com.bencodez.mcperks.MCPerksMain.class);
+		var sender = mock(org.bukkit.command.CommandSender.class);
+		ConfigValidation.validate(main, sender, "../Config");
+		verify(sender).sendMessage("Permission denied.");
+		verifyNoInteractions(main);
+	}
+
+	@Test
+	void reportsPathsWithoutLeakingConfiguration() throws Exception {
+		var inspect = ConfigValidation.class.getDeclaredMethod("inspect", java.util.Map.class,
+				java.util.List.class, java.util.function.Predicate.class);
+		inspect.setAccessible(true);
+		var issues = new java.util.ArrayList<String>();
+		var files = java.util.Map.of("Config.yml", "Database: [secret-password",
+				"Perks/Miner.yml", "Enabled: true\nPerkType: PERMISSION\nCoolDown: 2hx\nEffects: [Bogus, McmmoXP, 'ToolRepair:0s']");
+		inspect.invoke(null, files, issues, (java.util.function.Predicate<String>) name -> false);
+		String report = String.join(" ", issues);
+		assertFalse(report.contains("secret-password"));
+		assertTrue(report.contains("Config.yml: invalid YAML"));
+		assertTrue(report.contains("Miner.yml CoolDown"));
+		assertTrue(report.contains("PerkTypePermission"));
+		assertTrue(report.contains("Bogus"));
+		assertTrue(report.contains("mcMMO"));
+		assertTrue(report.contains("invalid ToolRepair interval"));
+	}
+}
