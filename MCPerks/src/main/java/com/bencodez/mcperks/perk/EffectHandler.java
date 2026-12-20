@@ -20,6 +20,23 @@ import lombok.Getter;
 public class EffectHandler implements Listener {
 
 	private MCPerksMain plugin;
+	final GrantModifiers grants = new GrantModifiers();
+
+	public void disconnectModifiers(org.bukkit.entity.Player player) {
+		grants.disconnect(player);
+	}
+
+	public void updateModifiers(Perk perk, org.bukkit.entity.Player player, boolean add) {
+		for (Effect effect : perk.getEffects()) {
+			if (GrantModifiers.manages(effect)) {
+				grants.dispatch(plugin, perk, effect, List.of(player.getUniqueId().toString()), add);
+			}
+		}
+	}
+
+	public void shutdownModifiers() {
+		grants.shutdown();
+	}
 
 	// private HashMap<Effect, ArrayList<String>> effectedPlayers = new
 	// HashMap<Effect, ArrayList<String>>();

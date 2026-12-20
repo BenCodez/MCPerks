@@ -160,6 +160,7 @@ public class MCPerksMain extends AdvancedCorePlugin {
 	 */
 	@Override
 	public void onUnLoad() {
+		if (effectHandler != null) effectHandler.shutdownModifiers();
 		beforeReload.forEach(Runnable::run);
 		OwnerTasks.shutdown(this);
 		for (Perk perk : getPerkHandler().getActivePerks()) {

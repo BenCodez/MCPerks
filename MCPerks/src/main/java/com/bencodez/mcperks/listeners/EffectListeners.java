@@ -354,6 +354,7 @@ public class EffectListeners implements Listener {
 					&& plugin.getPerkHandler().effectActive(Effect.Fortune, player.getUniqueId().toString(),
 					player.getWorld().getName())) {
 				for (Perk active : plugin.getPerkHandler().getActivePerks()) {
+					if (!appliesTo(active, player)) continue;
 					if (active.getEffects().contains(Effect.Fortune)) {
 
 						FortuneEffect fe = new FortuneEffect(active);
@@ -376,6 +377,7 @@ public class EffectListeners implements Listener {
 					&& plugin.getPerkHandler().effectActive(Effect.Farmer, player.getUniqueId().toString(),
 					player.getWorld().getName())) {
 				for (Perk active : plugin.getPerkHandler().getActivePerks()) {
+					if (!appliesTo(active, player)) continue;
 					if (active.getEffects().contains(Effect.Farmer)) {
 						FarmerEffect fe1 = new FarmerEffect(active);
 						blockBroken = event.getBlock();
@@ -396,6 +398,7 @@ public class EffectListeners implements Listener {
 					player.getWorld().getName())) {
 				boolean found = false;
 				for (Perk active : plugin.getPerkHandler().getActivePerks()) {
+					if (!appliesTo(active, player)) continue;
 					Effect e = null;
 					for (Effect effect : active.getEffects()) {
 						if (effect.isEffect(Effect.IncreaseMiningArea)) {
@@ -406,7 +409,7 @@ public class EffectListeners implements Listener {
 					if (e != null && !found) {
 						blockBroken = event.getBlock();
 						BlockFace f = PlayerUtils.yawToFace(player.getLocation().getYaw(), false);
-						new IncreaseMiningArea(plugin, event, active, player, e.getModifier(), f);
+						new IncreaseMiningArea(plugin, event, active, player, active.getIncreasePercent(e), f);
 						found = true;
 
 					}
@@ -482,6 +485,7 @@ public class EffectListeners implements Listener {
 		Player player = event.getPlayer();
 		if (player != null) {
 			veinMining.stop(player);
+			plugin.getEffectHandler().disconnectModifiers(player);
 
 			if (plugin.getPerkHandler().effectActive(Effect.Fly, player.getUniqueId().toString(),
 					player.getWorld().getName())) {
@@ -606,6 +610,9 @@ public class EffectListeners implements Listener {
 		if (player != null) {
 			if (plugin.getPerkHandler().getActivePerks().size() != 0) {
 				for (Perk perk : plugin.getPerkHandler().getActivePerks()) {
+					String id = player.getUniqueId().toString();
+					boolean previousRecipient = perk.getEffectedPlayers().contains(id) || perk.modifiersSuspended(id);
+					if (perk.isOnlyGiveOnce() && !previousRecipient) continue;
 					boolean giveEffect = false;
 					if (perk.getPerkType().equals(PerkSystemType.ALL)) {
 						perk.addEffectedPlayer(player.getUniqueId().toString());
@@ -616,11 +623,20 @@ public class EffectListeners implements Listener {
 							giveEffect = true;
 						}
 					}
-					if (perk.getEffectedPlayers().contains(player.getUniqueId().toString())) {
-						giveEffect = true;
+					if ((!giveEffect && perk.getPerkType() == PerkSystemType.PERMISSION)
+							|| plugin.getMcperksUserManager().getMCPerksUser(player).isIgnorePerkEffects()) {
+						if (previousRecipient) {
+							perk.setModifiersSuspended(id, true);
+							plugin.getEffectHandler().updateModifiers(perk, player, false);
+						}
+						continue;
 					}
+					perk.setModifiersSuspended(id, false);
+					if (!perk.getEffectedPlayers().contains(id)) continue;
 
-					if (giveEffect && !perk.isOnlyGiveOnce()) {
+					if (perk.isOnlyGiveOnce()) {
+						plugin.getEffectHandler().updateModifiers(perk, player, true);
+					} else {
 						perk.giveEffect(player);
 						BossBar bar = perk.getBossBar();
 						if (bar != null) {
@@ -650,6 +666,9 @@ public class EffectListeners implements Listener {
 		if (player != null) {
 			if (plugin.getPerkHandler().getActivePerks().size() != 0) {
 				for (Perk perk : plugin.getPerkHandler().getActivePerks()) {
+					String id = player.getUniqueId().toString();
+					boolean previousRecipient = perk.getEffectedPlayers().contains(id) || perk.modifiersSuspended(id);
+					if (perk.isOnlyGiveOnce() && !previousRecipient) continue;
 					boolean giveEffect = false;
 					if (perk.getPerkType().equals(PerkSystemType.ALL)) {
 						perk.addEffectedPlayer(player.getUniqueId().toString());
@@ -660,11 +679,20 @@ public class EffectListeners implements Listener {
 							giveEffect = true;
 						}
 					}
-					if (perk.getEffectedPlayers().contains(player.getUniqueId().toString())) {
-						giveEffect = true;
+					if ((!giveEffect && perk.getPerkType() == PerkSystemType.PERMISSION)
+							|| plugin.getMcperksUserManager().getMCPerksUser(player).isIgnorePerkEffects()) {
+						if (previousRecipient) {
+							perk.setModifiersSuspended(id, true);
+							plugin.getEffectHandler().updateModifiers(perk, player, false);
+						}
+						continue;
 					}
+					perk.setModifiersSuspended(id, false);
+					if (!perk.getEffectedPlayers().contains(id)) continue;
 
-					if (giveEffect && !perk.isOnlyGiveOnce()) {
+					if (perk.isOnlyGiveOnce()) {
+						plugin.getEffectHandler().updateModifiers(perk, player, true);
+					} else {
 						perk.giveEffect(player);
 						BossBar bar = perk.getBossBar();
 						if (bar != null) {
@@ -818,6 +846,7 @@ public class EffectListeners implements Listener {
 		if (plugin.getPerkHandler().effectActive(Effect.BoneMealAura, player.getUniqueId().toString(),
 				player.getWorld().getName())) {
 			for (Perk active : plugin.getPerkHandler().getActivePerks()) {
+				if (!appliesTo(active, player)) continue;
 				Effect e = null;
 				for (Effect effect : active.getEffects()) {
 					if (effect.isEffect(Effect.BoneMealAura)) {
@@ -826,7 +855,7 @@ public class EffectListeners implements Listener {
 				}
 
 				if (e != null) {
-					new BoneMealAura().checkPlants(player, event.getTo(), (int) e.getModifier());
+					new BoneMealAura().checkPlants(player, event.getTo(), (int) active.getIncreasePercent(e));
 
 				}
 			}
@@ -889,4 +918,10 @@ public class EffectListeners implements Listener {
 		}, 10);
 	}
 
+
+	private static boolean appliesTo(Perk perk, Player player) {
+		return !perk.modifiersSuspended(player.getUniqueId().toString())
+				&& perk.getEffectedPlayers().contains(player.getUniqueId().toString())
+				&& perk.isNotInDisabledWorld(player.getWorld().getName());
+	}
 }

@@ -15,13 +15,15 @@ public class Post123VersionHandle implements VersionHandle {
 
 	@Override
 	public AttributeModifier getModifier(double amount, Operation operation) {
-		return new AttributeModifier(NamespacedKey.fromString("mcperks", MCPerksMain.getInstance()), amount, operation,
+		return new AttributeModifier(NamespacedKey.fromString("grant/" + java.util.UUID.randomUUID(), MCPerksMain.getInstance()), amount, operation,
 				EquipmentSlotGroup.ANY);
 	}
 
 	@Override
 	public boolean isAttribute(MCPerksMain plugin, AttributeModifier attri) {
-		return attri.getKey().equals(NamespacedKey.fromString("mcperks", plugin));
+		NamespacedKey legacy = new NamespacedKey(plugin, "mcperks");
+		return attri.getKey().equals(legacy) || (legacy.getNamespace().equals(attri.getKey().getNamespace())
+				&& attri.getKey().getKey().startsWith("grant/"));
 	}
 
 	@Override

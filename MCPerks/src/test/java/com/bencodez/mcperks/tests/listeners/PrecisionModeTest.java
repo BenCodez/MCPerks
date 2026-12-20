@@ -138,9 +138,14 @@ class PrecisionModeTest {
 
         Perk fortune = mock(Perk.class);
         when(fortune.getEffects()).thenReturn(new ArrayList<>(List.of(Effect.Fortune)));
+        when(fortune.getEffectedPlayers()).thenReturn(new ArrayList<>(List.of(id.toString())));
+        when(fortune.isNotInDisabledWorld("enabled")).thenReturn(true);
         when(fortune.getBlocks()).thenReturn(new ArrayList<>(List.of(Material.DIAMOND_ORE)));
         when(fortune.getIncreasePercent(Effect.Fortune)).thenReturn(200.0);
-        when(perks.getActivePerks()).thenReturn(new CopyOnWriteArrayList<>(List.of(fortune)));
+        Perk other = mock(Perk.class);
+        when(other.getEffects()).thenReturn(new ArrayList<>(List.of(Effect.Fortune)));
+        when(other.getEffectedPlayers()).thenReturn(new ArrayList<>(List.of(UUID.randomUUID().toString())));
+        when(perks.getActivePerks()).thenReturn(new CopyOnWriteArrayList<>(List.of(fortune, other)));
         when(perks.effectActive(Effect.Fortune, id.toString(), "enabled")).thenReturn(true);
 
         Block block = mock(Block.class);
@@ -161,6 +166,7 @@ class PrecisionModeTest {
         handleBreak.invoke(listener, new BlockBreakEvent(block, player), isLog);
         verify(perks, never()).effectActive(Effect.TreeHarvest, id.toString(), "enabled");
         verify(drop).setAmount(2);
+        verify(other, never()).getIncreasePercent(Effect.Fortune);
         verify(world).dropItemNaturally(location, drop);
 
         settings.set("PrecisionMode.Condition", "SNEAKING");
