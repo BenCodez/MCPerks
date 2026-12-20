@@ -745,11 +745,12 @@ public class PerkHandler {
 
 	public void reload() {
 		loadedPerks.clear();
-		try {
-			copyPerks();
-		} catch (IOException e) {
-			plugin.getLogger().info("Failed to copy default perks");
-			e.printStackTrace();
+		if (plugin.getConfigFile().getLoadDefaultPerks()) {
+			try {
+				copyPerks();
+			} catch (IOException e) {
+				plugin.getLogger().log(java.util.logging.Level.WARNING, "Failed to copy default perks", e);
+			}
 		}
 		loadEnabledPerks(false);
 
