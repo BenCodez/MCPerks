@@ -27,12 +27,12 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: BenCodez/AdvancedCore
-          ref: 5685e6ff64f7127413b2c36545addde1d53450e7
+          ref: 6fe65b37a18e74964e648abed22ce2f16cd33b2a
           path: upstream
           persist-credentials: false
       - name: Package and compile external test plugin
         run: |
-          test "$(git -C upstream rev-parse HEAD)" = 5685e6ff64f7127413b2c36545addde1d53450e7
+          test "$(git -C upstream rev-parse HEAD)" = 6fe65b37a18e74964e648abed22ce2f16cd33b2a
           echo '<project><modelVersion>4.0.0</modelVersion><groupId>ci</groupId><artifactId>validation</artifactId><version>1</version><packaging>pom</packaging><modules><module>upstream/AdvancedCore</module><module>MCPerks</module></modules></project>' > reactor.xml
           mvn -B -ntp -f reactor.xml -Dadvancedcore.version=3.8.2-SNAPSHOT -Ptests -DskipTests clean package
           unzip -tq upstream/AdvancedCore/target/AdvancedCore.jar
@@ -69,7 +69,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: BenCodez/AdvancedCore
-          ref: 5685e6ff64f7127413b2c36545addde1d53450e7
+          ref: 6fe65b37a18e74964e648abed22ce2f16cd33b2a
           fetch-depth: 10
           persist-credentials: false
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
