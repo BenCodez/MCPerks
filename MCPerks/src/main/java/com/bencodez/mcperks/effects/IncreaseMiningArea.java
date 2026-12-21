@@ -3,6 +3,7 @@
  */
 package com.bencodez.mcperks.effects;
 
+import java.util.List;
 import java.util.Map.Entry;
 
 import org.bukkit.Bukkit;
@@ -187,7 +188,7 @@ public class IncreaseMiningArea {
 
 	public boolean canBreakBlock(Player p, Block b, MCPerksMain plugin) {
 		BlockBreakEvent block = new BlockBreakEvent(b, p);
-		var validations = MCPerksMain.plugin.getEffectHandler().getBlockBreakEvents();
+		List<BlockBreakEvent> validations = MCPerksMain.plugin.getEffectHandler().getBlockBreakEvents();
 		validations.add(block);
 		try {
 			b.setMetadata("blockbreakevent-ignore", new FixedMetadataValue(plugin, true));

@@ -3,6 +3,7 @@
  */
 package com.bencodez.mcperks.effects;
 
+import java.util.List;
 import java.util.Map.Entry;
 
 import org.bukkit.Bukkit;
@@ -176,7 +177,7 @@ public class TreeHarvestEffect {
 
 	public boolean canBreakBlock(Player p, Block b) {
 		BlockBreakEvent block = new BlockBreakEvent(b, p);
-		var validations = MCPerksMain.plugin.getEffectHandler().getBlockBreakEvents();
+		List<BlockBreakEvent> validations = MCPerksMain.plugin.getEffectHandler().getBlockBreakEvents();
 		validations.add(block);
 		try {
 			Bukkit.getPluginManager().callEvent(block);

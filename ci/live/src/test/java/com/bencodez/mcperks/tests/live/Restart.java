@@ -1,23 +1,27 @@
 package com.bencodez.mcperks.tests.live;
 
 import com.bencodez.mcperks.perk.Perk;
+import com.bencodez.mcperks.perk.PerkHandler;
+import com.bencodez.mcperks.userapi.MCPerksUser;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import org.bukkit.entity.Player;
 
 final class Restart {
     private static final Path DEADLINE = Path.of("expected-deadline");
 
     private static Perk active(LiveProbe probe, String name) {
-        var found = probe.plugin.getPerkHandler().getActivePerks().stream()
+        List<Perk> found = probe.plugin.getPerkHandler().getActivePerks().stream()
                 .filter(grant -> grant.getPerk().equals(name)).toList();
         probe.check(found.size() == 1, name + " grants: " + found.size());
         return found.get(0);
     }
 
     static void run(LiveProbe probe) {
-        var handler = probe.plugin.getPerkHandler();
-        var player = probe.player;
-        var user = probe.plugin.getMcperksUserManager().getMCPerksUser(player);
+        PerkHandler handler = probe.plugin.getPerkHandler();
+        Player player = probe.player;
+        MCPerksUser user = probe.plugin.getMcperksUserManager().getMCPerksUser(player);
         if (probe.scenario.equals("seed")) {
             probe.check(probe.plugin.getConfigFile().getLimitActivations(), "credit fixture not loaded");
             user.setActivations(3);

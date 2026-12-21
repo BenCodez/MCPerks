@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map.Entry;
+import java.util.Set;
 import java.util.function.Predicate;
 
 import org.bukkit.Bukkit;
@@ -47,6 +48,7 @@ import org.bukkit.inventory.Recipe;
 import org.bukkit.metadata.FixedMetadataValue;
 
 import com.bencodez.advancedcore.api.misc.effects.BossBar;
+import com.bencodez.advancedcore.api.user.usercache.UserDataCache;
 import com.bencodez.advancedcore.listeners.AdvancedCoreLoginEvent;
 import com.bencodez.mcperks.MCPerksMain;
 import com.bencodez.mcperks.effects.AutoPlant;
@@ -303,7 +305,7 @@ public class EffectListeners implements Listener {
 				}
 			}
 
-			var suppressed = plugin.getConfigFile().getPrecisionSuppressedEffects(player.isSneaking());
+			Set<Effect> suppressed = plugin.getConfigFile().getPrecisionSuppressedEffects(player.isSneaking());
 			Block blockBroken;
 			Collection<ItemStack> var5;
 
@@ -675,7 +677,7 @@ public class EffectListeners implements Listener {
 	public void persistLoginChanges(AdvancedCoreLoginEvent event) {
 		Player player = event.getPlayer();
 		if (player == null || !plugin.isEnabled()) return;
-		var cache = plugin.getMcperksUserManager().getMCPerksUser(player).getCache();
+		UserDataCache cache = plugin.getMcperksUserManager().getMCPerksUser(player).getCache();
 		if (cache != null) cache.processChangesAsync();
 	}
 

@@ -5,7 +5,9 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.block.BlockState;
 import org.bukkit.block.data.Ageable;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -15,6 +17,8 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.plugin.PluginManager;
 
 final class Protection implements Listener {
     private final LiveProbe probe;
@@ -53,7 +57,7 @@ final class Protection implements Listener {
     }
 
     void start() {
-        var pm = Bukkit.getPluginManager();
+        PluginManager pm = Bukkit.getPluginManager();
         probe.check(pm.isPluginEnabled("WorldGuard") && pm.isPluginEnabled("WorldEdit"), "missing protection");
         pm.registerEvents(this, probe);
         for (int x = -1; x <= 5; x++) {
@@ -115,11 +119,11 @@ final class Protection implements Listener {
         player.setSneaking(false);
         // Player placement metadata must prevent chaining, unlike the unmarked
         // ore just mined with Player.breakBlock.
-        var placed = at(1, -1);
-        var previous = placed.getState();
+        Block placed = at(1, -1);
+        BlockState previous = placed.getState();
         placed.setType(Material.COAL_ORE);
         at(2, -1).setType(Material.COAL_ORE);
-        var placement = new BlockPlaceEvent(placed, previous, placed.getRelative(BlockFace.DOWN),
+        BlockPlaceEvent placement = new BlockPlaceEvent(placed, previous, placed.getRelative(BlockFace.DOWN),
                 new ItemStack(Material.COAL_ORE), player, true, EquipmentSlot.HAND);
         Bukkit.getPluginManager().callEvent(placement);
         probe.check(!placement.isCancelled() && placed.hasMetadata("Placed"), "placement not recorded");
@@ -144,12 +148,12 @@ final class Protection implements Listener {
     }
 
     private void harvest(int x, boolean denied) {
-        var crop = at(x, 2);
+        Block crop = at(x, 2);
         crop.getRelative(BlockFace.DOWN).setType(Material.FARMLAND);
         Ageable wheat = (Ageable) Material.WHEAT.createBlockData();
         wheat.setAge(wheat.getMaximumAge());
         crop.setBlockData(wheat);
-        var inv = player.getInventory();
+        PlayerInventory inv = player.getInventory();
         probe.getLogger().info(denied ? "PROBE_ACTION protected" : "PROBE_ACTION harvest");
         probe.later(9, () -> {
             probe.check(crop.equals(lastClick), "server did not receive crop click at x=" + x);
@@ -165,7 +169,7 @@ final class Protection implements Listener {
             } else {
                 probe.check(inv.contains(Material.WHEAT), "AutoPickup did not collect the base drop");
                 int wheatCount = inv.all(Material.WHEAT).values().stream().mapToInt(ItemStack::getAmount).sum();
-                for (var entity : crop.getWorld().getNearbyEntities(crop.getLocation(), 3, 3, 3)) {
+                for (Entity entity : crop.getWorld().getNearbyEntities(crop.getLocation(), 3, 3, 3)) {
                     if (entity instanceof org.bukkit.entity.Item item && item.getItemStack().getType() == Material.WHEAT) {
                         wheatCount += item.getItemStack().getAmount();
                     }
@@ -178,14 +182,14 @@ final class Protection implements Listener {
 
     // Drive Bukkit's actual listeners. Simulate vanilla consumption only after approval.
     private void place(int x, EquipmentSlot hand, boolean denied) {
-        var inv = player.getInventory();
+        PlayerInventory inv = player.getInventory();
         inv.clear();
         inv.setItem(hand, new ItemStack(Material.STONE));
         inv.setItem(9, new ItemStack(Material.STONE, 12));
-        var block = at(x, -1);
-        var replaced = block.getState();
+        Block block = at(x, -1);
+        BlockState replaced = block.getState();
         block.setType(Material.STONE);
-        var event = new BlockPlaceEvent(block, replaced, block.getRelative(BlockFace.DOWN),
+        BlockPlaceEvent event = new BlockPlaceEvent(block, replaced, block.getRelative(BlockFace.DOWN),
                 inv.getItem(hand), player, true, hand);
         Bukkit.getPluginManager().callEvent(event);
         probe.check((event.isCancelled() || !event.canBuild()) == denied, "wrong WorldGuard placement result");

@@ -5,10 +5,13 @@ import com.bencodez.mcperks.configs.PerkDuration;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.HashMap;
+import java.util.List;
 import java.util.UUID;
 
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.HandlerList;
 import org.bukkit.plugin.PluginManager;
@@ -45,6 +48,7 @@ import com.bencodez.mcperks.perk.PerkSystemType;
 import com.bencodez.mcperks.placeholder.MCPerksExpansion;
 import com.bencodez.mcperks.rewardedit.MCPerksRewardEditActivations;
 import com.bencodez.mcperks.scheduling.OwnerTasks;
+import com.bencodez.mcperks.userapi.MCPerksUser;
 import com.bencodez.mcperks.userapi.UserManager;
 import com.bencodez.mcperks.version.Only121VersionHandle;
 import com.bencodez.mcperks.version.Post123VersionHandle;
@@ -124,8 +128,8 @@ public class MCPerksMain extends AdvancedCorePlugin {
 
 	public void loadListeners() {
 		OwnerTasks.initialize(this);
-		var before = new java.util.concurrent.CopyOnWriteArrayList<Runnable>();
-		var after = new java.util.concurrent.CopyOnWriteArrayList<Runnable>();
+		List<Runnable> before = new java.util.concurrent.CopyOnWriteArrayList<Runnable>();
+		List<Runnable> after = new java.util.concurrent.CopyOnWriteArrayList<Runnable>();
 		beforeReload = before;
 		afterReload = after;
 		EffectListeners effects = new EffectListeners(this);
@@ -227,7 +231,7 @@ public class MCPerksMain extends AdvancedCorePlugin {
 			}
 		});
 
-		for (var player : Bukkit.getOnlinePlayers()) {
+		for (Player player : Bukkit.getOnlinePlayers()) {
 			OwnerTasks.run(this, player, () -> effectHandler.reconcileModifiers(player), () -> {});
 		}
 
@@ -462,7 +466,7 @@ public class MCPerksMain extends AdvancedCorePlugin {
 
 	@Override
 	public void reload() {
-		var finish = afterReload;
+		List<Runnable> finish = afterReload;
 		beforeReload.forEach(Runnable::run);
 		try {
 			reloadConfiguration();
@@ -501,11 +505,11 @@ public class MCPerksMain extends AdvancedCorePlugin {
 
 	private void restoreOfflinePerks() {
 		if (!isEnabled()) return;
-		var data = getMcperksServerData().getData();
-		var saved = data.getConfigurationSection("OfflinePerk");
+		FileConfiguration data = getMcperksServerData().getData();
+		ConfigurationSection saved = data.getConfigurationSection("OfflinePerk");
 		if (saved == null) return;
 		for (String uuid : saved.getKeys(false)) {
-			var entries = saved.getConfigurationSection(uuid);
+			ConfigurationSection entries = saved.getConfigurationSection(uuid);
 			if (entries == null) continue;
 			for (String name : entries.getKeys(false)) {
 				// Preserve the original on-disk spelling and absolute millisecond deadline.
@@ -519,24 +523,24 @@ public class MCPerksMain extends AdvancedCorePlugin {
 				try {
 					// A UUID alone may need a storage lookup. AdvancedCore returns the
 					// resolved user to the server scheduler without blocking startup.
-					var owner = getPerkHandler();
+					PerkHandler owner = getPerkHandler();
 					getUserManager().getUserAsync(UUID.fromString(uuid), resolved -> {
 						if (!isEnabled() || owner != getPerkHandler()) return;
 						try {
-							var current = getMcperksServerData().getData();
+							FileConfiguration current = getMcperksServerData().getData();
 							String path = "OfflinePerk." + uuid + "." + name;
 							if (current.getLong(path + ".Experiaton") != deadline) return;
 							Perk definition = owner.getPerk(name);
 							if (definition == null) return;
 							int remaining = PerkDuration.remainingSeconds(deadline, System.currentTimeMillis());
 							if (remaining != 0) {
-								var user = new com.bencodez.mcperks.userapi.MCPerksUser(this, resolved);
+								MCPerksUser user = new MCPerksUser(this, resolved);
 								owner.activePerk(definition, user, remaining, new Timestamp(deadline));
 							}
 							current.set(path, null);
-							var records = current.getConfigurationSection("OfflinePerk." + uuid);
+							ConfigurationSection records = current.getConfigurationSection("OfflinePerk." + uuid);
 							if (records != null && records.getKeys(false).isEmpty()) current.set("OfflinePerk." + uuid, null);
-							var root = current.getConfigurationSection("OfflinePerk");
+							ConfigurationSection root = current.getConfigurationSection("OfflinePerk");
 							if (root != null && root.getKeys(false).isEmpty()) current.set("OfflinePerk", null);
 							getMcperksServerData().saveData();
 						} catch (RuntimeException failure) {

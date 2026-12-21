@@ -63,7 +63,7 @@ public final class LiveProbe extends JavaPlugin {
     }
 
     Perk definition(String name) {
-        var perk = plugin.getPerkHandler().getPerk(name);
+        Perk perk = plugin.getPerkHandler().getPerk(name);
         check(perk != null, "missing perk " + name);
         return perk;
     }
