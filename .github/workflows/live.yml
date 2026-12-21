@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: 99a22ab83f65254c4740aa2fad186b14f8a3dbbc
+          ref: 178535b51c9c46e9fb76f1d711d732adff902918
           persist-credentials: false
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
@@ -40,7 +40,7 @@ jobs:
           javap -classpath MCPerks/target/MCPerks.jar -c -p com.bencodez.mcperks.advancedcore.data.ServerData | tail -25
       - name: Package and compile external test plugin
         run: |
-          test "$(git rev-parse HEAD)" = 99a22ab83f65254c4740aa2fad186b14f8a3dbbc
+          test "$(git rev-parse HEAD)" = 178535b51c9c46e9fb76f1d711d732adff902918
           test "$(git -C upstream rev-parse HEAD)" = 0236d20640fd4538bcc1748c99f8cd95b22bd8cd
           echo '<project><modelVersion>4.0.0</modelVersion><groupId>ci</groupId><artifactId>validation</artifactId><version>1</version><packaging>pom</packaging><modules><module>upstream/AdvancedCore</module><module>MCPerks</module></modules></project>' > reactor.xml
           mvn -B -ntp -f reactor.xml -Dadvancedcore.version=3.8.2-SNAPSHOT -Ptests -DskipTests clean package
