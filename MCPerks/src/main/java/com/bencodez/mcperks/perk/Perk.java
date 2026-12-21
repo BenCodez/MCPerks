@@ -1013,7 +1013,8 @@ public class Perk {
 			return;
 		}
 		// Queued requests are revalidated when dequeued. No credit is reserved here.
-		if (!plugin.getPerkHandler().getActivePerks().isEmpty() && plugin.getConfigFile().getPerkQue()) {
+		if (plugin.getConfigFile().getPerkQue()
+				&& (!plugin.getPerkHandler().getActivePerks().isEmpty() || plugin.hasPendingRestores())) {
 			if (!plugin.getPerkHandler().enqueue(user, this)) {
 				user.sendMessage(Lang.getInstance().getData().getString("AlreadyQueued", "&cYou already have a perk queued."));
 				return;

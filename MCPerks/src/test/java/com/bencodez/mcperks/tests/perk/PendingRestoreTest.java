@@ -5,6 +5,8 @@ import static org.mockito.Mockito.*;
 
 import java.lang.reflect.Field;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -39,6 +41,37 @@ class PendingRestoreTest {
 		when(user.getUUID()).thenReturn(owner);
 		when(main.getMcperksServerData().getData()).thenReturn(data);
 		when(main.getMcperksUserManager().getMCPerksUser("Alex")).thenReturn(user);
+	}
+
+	@Test
+	void differentPerkWaitsWithoutSpendingCreditUntilLookupFinishes() throws Exception {
+		ConcurrentHashMap<String, Long> lookups = new ConcurrentHashMap<>();
+		Field field = MCPerksMain.class.getDeclaredField("restoring");
+		field.setAccessible(true);
+		field.set(main, lookups);
+		doCallRealMethod().when(main).hasPendingRestores();
+		lookups.put("OfflinePerk." + owner + ".Fly", -1L);
+		when(main.getConfigFile().getPerkQue()).thenReturn(true);
+		when(main.getConfigFile().getLimitActivations()).thenReturn(true);
+		when(user.getActivations()).thenReturn(1);
+		PerkHandler handler = main.getPerkHandler();
+		when(handler.getActivePerks()).thenReturn(new CopyOnWriteArrayList<>());
+		when(handler.enqueue(user, perk)).thenReturn(true);
+		try (MockedStatic<ConfigPerks> config = mockStatic(ConfigPerks.class)) {
+			ConfigPerks messages = mock(ConfigPerks.class);
+			config.when(ConfigPerks::getInstance).thenReturn(messages);
+			perk.runPerkPerk(user, false);
+		}
+		verify(handler).enqueue(user, perk);
+		verify(user, never()).addActivation(anyInt());
+		verify(user, never()).setPerkCoolDown(eq(perk), anyLong());
+		lookups.put("expired", 1L);
+		when(main.isEnabled()).thenReturn(true);
+		java.lang.reflect.Method finish = MCPerksMain.class.getDeclaredMethod("finishRestore", String.class, PerkHandler.class);
+		finish.setAccessible(true);
+		finish.invoke(main, "OfflinePerk." + owner + ".Fly", handler);
+		verify(handler).checkQue();
+		assertEquals(false, main.hasPendingRestores());
 	}
 
 	@Test

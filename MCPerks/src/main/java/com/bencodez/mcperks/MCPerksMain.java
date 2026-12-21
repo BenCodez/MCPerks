@@ -218,7 +218,15 @@ public class MCPerksMain extends AdvancedCorePlugin {
 			versionHandle = new Post123VersionHandle();
 		}
 
-		getBukkitScheduler().runTask(this, this::restoreOfflinePerks);
+		scanningRestores = true;
+		getBukkitScheduler().runTask(this, () -> {
+			try {
+				restoreOfflinePerks();
+			} finally {
+				scanningRestores = false;
+				if (isEnabled()) getPerkHandler().checkQue();
+			}
+		});
 
 		getJavascriptEngineRequests().add(new JavascriptPlaceholderRequest("MCPerks") {
 
@@ -508,13 +516,35 @@ public class MCPerksMain extends AdvancedCorePlugin {
 		getOptions().setFormatNoPerms(Lang.getInstance().getNoPermission());
 	}
 
-	private final java.util.Set<String> restoring = java.util.concurrent.ConcurrentHashMap.newKeySet();
+	private final java.util.Map<String, Long> restoring = new java.util.concurrent.ConcurrentHashMap<>();
+	private volatile boolean scanningRestores;
+
+	public boolean hasPendingRestores() {
+		if (scanningRestores && getMcperksServerData().getData().isConfigurationSection("OfflinePerk")) return true;
+		long now = System.currentTimeMillis();
+		for (long deadline : restoring.values()) {
+			if (PerkDuration.remainingSeconds(deadline, now) != 0) return true;
+		}
+		return false;
+	}
+
+	private void finishRestore(String path, PerkHandler owner) {
+		restoring.remove(path);
+		// A failed or expired lookup may never produce a deactivation event.
+		if (!scanningRestores && isEnabled() && owner == getPerkHandler() && !hasPendingRestores()) {
+			owner.checkQue();
+		}
+	}
 
 	// A later activation retries failed lookups without replacing the purchased grant.
 	public void retryOfflinePerk(String uuid, String name) {
-		if (!isEnabled() || restoring.contains("OfflinePerk." + uuid + "." + name)) return;
+		if (!isEnabled() || restoring.containsKey("OfflinePerk." + uuid + "." + name)) return;
 		getBukkitScheduler().runTask(this, () -> {
 			if (!isEnabled()) return;
+			// A failed lookup may already have released the queue to another grant.
+			// Keep the original saved for the next attempt if the slot is in use.
+			if (getConfigFile().getPerkQue()
+					&& (!getPerkHandler().getActivePerks().isEmpty() || hasPendingRestores())) return;
 			long deadline = getMcperksServerData().getData().getLong("OfflinePerk." + uuid + "." + name + ".Experiaton");
 			if (PerkDuration.remainingSeconds(deadline, System.currentTimeMillis()) != 0) {
 				restoreOfflinePerk(uuid, name, deadline);
@@ -524,11 +554,11 @@ public class MCPerksMain extends AdvancedCorePlugin {
 
 	private void restoreOfflinePerk(String uuid, String name, long deadline) {
 		String path = "OfflinePerk." + uuid + "." + name;
-		if (!restoring.add(path)) return;
+		PerkHandler owner = getPerkHandler();
+		if (restoring.putIfAbsent(path, deadline) != null) return;
 		try {
 			// A UUID alone may need a storage lookup. AdvancedCore returns the
 			// resolved user to the server scheduler without blocking startup.
-			PerkHandler owner = getPerkHandler();
 			getUserManager().getUserAsync(UUID.fromString(uuid), resolved -> {
 				try {
 					if (!isEnabled() || owner != getPerkHandler()) return;
@@ -557,14 +587,14 @@ public class MCPerksMain extends AdvancedCorePlugin {
 				} catch (RuntimeException failure) {
 					getLogger().log(java.util.logging.Level.WARNING, "Unable to restore perk " + name, failure);
 				} finally {
-					restoring.remove(path);
+					finishRestore(path, owner);
 				}
 			}, failure -> {
-				restoring.remove(path);
+				finishRestore(path, owner);
 				getLogger().log(java.util.logging.Level.WARNING, "Unable to resolve owner for " + name, failure);
 			});
 		} catch (RuntimeException failure) {
-			restoring.remove(path);
+			finishRestore(path, owner);
 			getLogger().log(java.util.logging.Level.WARNING, "Unable to restore perk " + name, failure);
 		}
 	}

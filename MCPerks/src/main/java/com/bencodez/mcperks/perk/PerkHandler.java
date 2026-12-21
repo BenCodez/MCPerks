@@ -504,7 +504,7 @@ public class PerkHandler {
 	}
 
 	public synchronized void checkQue() {
-		while (!que.isEmpty() && activePerks.isEmpty()) {
+		while (!que.isEmpty() && activePerks.isEmpty() && !plugin.hasPendingRestores()) {
 			Iterator<Entry<MCPerksUser, Perk>> iterator = que.entrySet().iterator();
 			Entry<MCPerksUser, Perk> entry = iterator.next();
 			MCPerksUser user = entry.getKey();
