@@ -19,7 +19,7 @@ public final class LiveProbe extends JavaPlugin {
 
     private void awaitLogin() {
         player = Bukkit.getPlayerExact("PerkTester");
-        if (player == null) {
+        if (player == null || ("multiplayer".equals(scenario) && Bukkit.getPlayerExact("PerkSecond") == null)) {
             later(10, this::awaitLogin);
             return;
         }
@@ -31,6 +31,9 @@ public final class LiveProbe extends JavaPlugin {
         // Only poll the read, never replay a partially completed activation.
         try {
             plugin.getMcperksUserManager().getMCPerksUser(player).isIgnorePerkEffects();
+            if ("multiplayer".equals(scenario)) {
+                plugin.getMcperksUserManager().getMCPerksUser(Bukkit.getPlayerExact("PerkSecond")).isIgnorePerkEffects();
+            }
         } catch (IllegalStateException pending) {
             if (retries == 0 || pending.getMessage() == null
                     || !pending.getMessage().startsWith("Shared user data is still loading")) throw pending;
@@ -39,6 +42,8 @@ public final class LiveProbe extends JavaPlugin {
         }
         check(!player.isOp(), "probe must be non-op");
         switch (scenario) {
+            case "multiplayer" -> new ReleaseChecks(this).multiplayer();
+            case "legacy" -> new ReleaseChecks(this).legacy();
             case "smoke" -> smoke();
             case "protection" -> new Protection(this).start();
             case "seed", "recover", "verify" -> Restart.run(this);

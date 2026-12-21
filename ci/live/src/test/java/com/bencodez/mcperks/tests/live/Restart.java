@@ -11,7 +11,7 @@ import org.bukkit.entity.Player;
 final class Restart {
     private static final Path DEADLINE = Path.of("expected-deadline");
 
-    private static Perk active(LiveProbe probe, String name) {
+    static Perk active(LiveProbe probe, String name) {
         List<Perk> found = probe.plugin.getPerkHandler().getActivePerks().stream()
                 .filter(grant -> grant.getPerk().equals(name)).toList();
         probe.check(found.size() == 1, name + " grants: " + found.size());
@@ -34,6 +34,15 @@ final class Restart {
             probe.check(handler.que.isEmpty(), "pending request survived shutdown");
         }
         probe.later(30, () -> {
+            long cooldown = user.getPerkCoolDown(probe.definition("LiveGrant"));
+            probe.check(cooldown > System.currentTimeMillis(), "activation cooldown lost");
+            try {
+                Path saved = Path.of("expected-cooldown");
+                if (probe.scenario.equals("seed")) Files.writeString(saved, Long.toString(cooldown));
+                else probe.check(cooldown == Long.parseLong(Files.readString(saved)), "cooldown changed on restart");
+            } catch (java.io.IOException error) {
+                throw new AssertionError(error);
+            }
             probe.check(user.getActivations() == 3, "queued or restored grant spent global credit");
             probe.check(user.getActivations("LiveGrant") == 1, "expected exactly one perk credit spent");
             probe.check(!player.hasPermission("live.waiting"), "queued perk ran unexpectedly");

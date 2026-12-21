@@ -10,6 +10,22 @@ import com.bencodez.mcperks.configs.*;
 
 class ConfigValidationTest {
 	@Test
+	void identifiesMissingTownyAtBothScopes() throws Exception {
+		var inspect = ConfigValidation.class.getDeclaredMethod("inspect", java.util.Map.class,
+				java.util.List.class, java.util.function.Predicate.class);
+		inspect.setAccessible(true);
+		var issues = new java.util.ArrayList<String>();
+		var files = java.util.Map.of("Config.yml", "PerkSystemType: TOWNY",
+				"Perks/Local.yml", "Enabled: true\nPerkType: TOWNY");
+		inspect.invoke(null, files, issues, (java.util.function.Predicate<String>) name -> false);
+		assertTrue(issues.contains("Config.yml PerkSystemType: missing Towny"));
+		assertTrue(issues.contains("Perks/Local.yml PerkType: missing Towny"));
+		issues.clear();
+		inspect.invoke(null, files, issues, (java.util.function.Predicate<String>) "Towny"::equals);
+		assertTrue(issues.isEmpty(), issues.toString());
+	}
+
+	@Test
 	void permissionDeniedBeforeReadingFiles() {
 		var main = mock(com.bencodez.mcperks.MCPerksMain.class);
 		var sender = mock(org.bukkit.command.CommandSender.class);
