@@ -1125,8 +1125,12 @@ public class Perk {
 	}
 
 	public void setExperation(MCPerksUser user, long experation) {
+		setExperation(user, experation, false);
+	}
+
+	void setExperation(MCPerksUser user, long experation, boolean restoring) {
 		if (getPerkType().equals(PerkSystemType.ALL)) {
-			MCPerksMain.plugin.getMcperksServerData().setPerkExperation(this, experation);
+			MCPerksMain.plugin.getMcperksServerData().setPerkExperation(this, experation, restoring);
 		} else {
 			user.setPerkExperation(this, experation);
 		}

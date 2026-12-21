@@ -5,14 +5,17 @@ import static org.mockito.Mockito.*;
 
 import java.lang.reflect.Field;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
 import com.bencodez.mcperks.MCPerksMain;
 import com.bencodez.mcperks.configs.ConfigPerks;
+import com.bencodez.mcperks.data.ServerData;
 import com.bencodez.mcperks.perk.Perk;
 import com.bencodez.mcperks.perk.PerkHandler;
 import com.bencodez.mcperks.perk.PerkSystemType;
@@ -36,6 +39,29 @@ class PendingRestoreTest {
 		when(user.getUUID()).thenReturn(owner);
 		when(main.getMcperksServerData().getData()).thenReturn(data);
 		when(main.getMcperksUserManager().getMCPerksUser("Alex")).thenReturn(user);
+	}
+
+	@Test
+	void restoreWritesCoalesceAndFlushBeforeReloadOrShutdown() {
+		ServerData server = spy(new ServerData(main));
+		doReturn(data).when(server).getData();
+		for (int i = 0; i < 50; i++) {
+			server.setPerkExperation(perk, i, true);
+			server.queueRestoreSave();
+		}
+		assertEquals(49L, data.getLong("Experation.Miner"));
+		ArgumentCaptor<Runnable> task = ArgumentCaptor.forClass(Runnable.class);
+		verify(main.getBukkitScheduler()).runTaskLater(eq(main), task.capture(), eq(1L), eq(TimeUnit.SECONDS));
+		verify(main.getServerDataFile(), never()).saveData();
+		task.getValue().run();
+		verify(main.getServerDataFile()).saveData();
+		server.queueRestoreSave();
+		server.reloadData();
+		verify(main.getServerDataFile(), times(2)).saveData();
+		server.queueRestoreSave();
+		server.flushRestoreSave();
+		server.flushRestoreSave();
+		verify(main.getServerDataFile(), times(3)).saveData();
 	}
 
 	@Test

@@ -276,11 +276,11 @@ public class PerkHandler {
 					exp = timestamp;
 				}
 
-				clone.setExperation(user, exp.getTime());
+				clone.setExperation(user, exp.getTime(), timestamp != null);
 
 				clone.scheduleDeactivation(user);
 			} else {
-				clone.setExperation(user, -1);
+				clone.setExperation(user, -1, timestamp != null);
 				clone.setScheduledExpiry(-1);
 			}
 			activePerks.add(clone);

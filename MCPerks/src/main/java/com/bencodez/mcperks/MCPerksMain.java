@@ -175,7 +175,11 @@ public class MCPerksMain extends AdvancedCorePlugin {
 		for (Perk perk : getPerkHandler().getActivePerks()) {
 			if (perk.isActive()) getMcperksServerData().saveOfflinePerk(perk);
 		}
-		if (!getPerkHandler().getActivePerks().isEmpty()) getMcperksServerData().saveData();
+		if (!getPerkHandler().getActivePerks().isEmpty()) {
+			getMcperksServerData().saveData();
+		} else if (getMcperksServerData() != null) {
+			getMcperksServerData().flushRestoreSave();
+		}
 		for (Perk perk : getPerkHandler().getActivePerks()) {
 			try {
 				perk.suspendForRestart();
@@ -549,7 +553,7 @@ public class MCPerksMain extends AdvancedCorePlugin {
 					if (records != null && records.getKeys(false).isEmpty()) current.set("OfflinePerk." + uuid, null);
 					ConfigurationSection root = current.getConfigurationSection("OfflinePerk");
 					if (root != null && root.getKeys(false).isEmpty()) current.set("OfflinePerk", null);
-					getMcperksServerData().saveData();
+					getMcperksServerData().queueRestoreSave();
 				} catch (RuntimeException failure) {
 					getLogger().log(java.util.logging.Level.WARNING, "Unable to restore perk " + name, failure);
 				} finally {
@@ -587,6 +591,6 @@ public class MCPerksMain extends AdvancedCorePlugin {
 			if (entries.getKeys(false).isEmpty()) saved.set(uuid, null);
 		}
 		if (saved.getKeys(false).isEmpty()) data.set("OfflinePerk", null);
-		getMcperksServerData().saveData();
+		getMcperksServerData().queueRestoreSave();
 	}
 }

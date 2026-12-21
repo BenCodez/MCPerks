@@ -3,6 +3,9 @@
  */
 package com.bencodez.mcperks.data;
 
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
 import org.bukkit.configuration.file.FileConfiguration;
 
 import com.bencodez.mcperks.MCPerksMain;
@@ -15,6 +18,7 @@ import com.bencodez.mcperks.perk.Perk;
 public class ServerData {
 
 	private MCPerksMain plugin;
+	private boolean restoreSavePending;
 
 	public ServerData(MCPerksMain plugin) {
 		this.plugin = plugin;
@@ -25,7 +29,7 @@ public class ServerData {
 			return;
 		}
 		String path = "PerkHistory." + plugin.getTimeChecker().getTime().getMonth().toString();
-		var entries = getData().getStringList(path);
+		List<String> entries = getData().getStringList(path);
 		entries.add(data);
 		getData().set(path, entries);
 		saveData();
@@ -48,19 +52,42 @@ public class ServerData {
 	 * Reload data.
 	 */
 	public void reloadData() {
+		flushRestoreSave();
 		plugin.getServerDataFile().reloadData();
 	}
 
 	/**
 	 * Save data.
 	 */
-	public void saveData() {
+	public synchronized void saveData() {
 		plugin.getServerDataFile().saveData();
+		restoreSavePending = false;
+	}
+
+	// Bound the delay even when owner lookups finish over several ticks.
+	public synchronized void queueRestoreSave() {
+		if (restoreSavePending) return;
+		restoreSavePending = true;
+		try {
+			plugin.getBukkitScheduler().runTaskLater(plugin, this::flushRestoreSave, 1, TimeUnit.SECONDS);
+		} catch (RuntimeException failure) {
+			flushRestoreSave();
+			throw failure;
+		}
+	}
+
+	public synchronized void flushRestoreSave() {
+		if (restoreSavePending) saveData();
 	}
 
 	public void setPerkExperation(Perk perk, long time) {
+		setPerkExperation(perk, time, false);
+	}
+
+	public void setPerkExperation(Perk perk, long time, boolean restoring) {
 		getData().set("Experation." + perk.getPerk(), time);
-		saveData();
+		if (restoring) queueRestoreSave();
+		else saveData();
 	}
 
 	public void saveOfflinePerk(Perk perk) {
