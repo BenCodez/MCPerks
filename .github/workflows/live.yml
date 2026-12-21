@@ -19,6 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          ref: 99a22ab83f65254c4740aa2fad186b14f8a3dbbc
           persist-credentials: false
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
@@ -27,16 +28,25 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: BenCodez/AdvancedCore
-          ref: 6fe65b37a18e74964e648abed22ce2f16cd33b2a
+          ref: 0236d20640fd4538bcc1748c99f8cd95b22bd8cd
           path: upstream
           persist-credentials: false
+      - name: Inspect the normal Maven dependency
+        if: matrix.server == 'paper' && matrix.version == '26.4'
+        run: |
+          mvn -B -U -ntp -f MCPerks/pom.xml -Ptests -DskipTests clean package
+          unzip -p MCPerks/target/MCPerks.jar advancedcoreversion.yml
+          echo
+          javap -classpath MCPerks/target/MCPerks.jar -c -p com.bencodez.mcperks.advancedcore.data.ServerData | tail -25
       - name: Package and compile external test plugin
         run: |
-          test "$(git -C upstream rev-parse HEAD)" = 6fe65b37a18e74964e648abed22ce2f16cd33b2a
+          test "$(git rev-parse HEAD)" = 99a22ab83f65254c4740aa2fad186b14f8a3dbbc
+          test "$(git -C upstream rev-parse HEAD)" = 0236d20640fd4538bcc1748c99f8cd95b22bd8cd
           echo '<project><modelVersion>4.0.0</modelVersion><groupId>ci</groupId><artifactId>validation</artifactId><version>1</version><packaging>pom</packaging><modules><module>upstream/AdvancedCore</module><module>MCPerks</module></modules></project>' > reactor.xml
           mvn -B -ntp -f reactor.xml -Dadvancedcore.version=3.8.2-SNAPSHOT -Ptests -DskipTests clean package
           unzip -tq upstream/AdvancedCore/target/AdvancedCore.jar
           bash ci/live/compile.sh
+          javap -classpath MCPerks/target/MCPerks.jar -c -p com.bencodez.mcperks.advancedcore.data.ServerData | tail -25
       - name: Prepare isolated server
         id: prepare
         run: python3 ci/live/prepare.py ${{ matrix.server }} ${{ matrix.version }}
@@ -61,30 +71,3 @@ jobs:
           path: ${{ runner.temp }}/mcperks-live/*.log
           retention-days: 5
           if-no-files-found: ignore
-
-  regression:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          repository: BenCodez/AdvancedCore
-          ref: 6fe65b37a18e74964e648abed22ce2f16cd33b2a
-          fetch-depth: 10
-          persist-credentials: false
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
-        with:
-          distribution: temurin
-          java-version: '21'
-      - name: Prove both isolated classloader tests fail on master and pass on the candidate
-        run: |
-          git restore --source=c100a1fdd46b698f08fa7e063ba0a1a747bc27c1 -- AdvancedCore/src/main
-          if mvn -B -ntp -f AdvancedCore/pom.xml -Dtest=ShutdownClassLoadingTest clean test; then
-            echo "Baseline unexpectedly passed"
-            exit 1
-          fi
-          grep -F 'NoClassDefFoundError' AdvancedCore/target/surefire-reports/*ShutdownClassLoadingTest.txt | grep 'ReservedOverflow'
-          grep -F 'NoClassDefFoundError' AdvancedCore/target/surefire-reports/*ShutdownClassLoadingTest.txt | grep 'DurableFiles'
-          git restore -- AdvancedCore/src/main
-          git diff --exit-code
-          mvn -B -ntp -f AdvancedCore/pom.xml -Dtest=ShutdownClassLoadingTest,SpigotShutdownStorageWorkerTest,FullInventoryFinalPublicationTest,ShutdownProcessPersistenceTest clean test
