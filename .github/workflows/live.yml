@@ -20,11 +20,12 @@ jobs:
       fail-fast: false
       matrix:
         server: [paper, spigot]
-        version: ${{ fromJSON((github.event_name == 'schedule' || github.head_ref == 'ci/live-servers') && '["26.4","1.21.11"]' || '["26.4"]') }}
+        version: ${{ fromJSON((github.event_name == 'schedule' || github.head_ref == 'ci/release-coverage') && '["26.4","1.21.11"]' || '["26.4"]') }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+          fetch-depth: 0  # Read the pinned 1.21.2 resources from Git history.
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
@@ -44,6 +45,15 @@ jobs:
       - name: Check native breaks and cancellable events with WorldGuard
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         run: python3 ci/live/run.py protection
+      - name: Check legacy files, GUI, commands, timers and stacked modifiers
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: python3 ci/live/run.py legacy
+      - name: Exercise two independent players and queue dispatch
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: python3 ci/live/run.py multiplayer
+      - name: Repeat restart checks against the runner's MySQL
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' && matrix.server == 'paper' }}
+        run: bash ci/live/mysql.sh
       - name: Preserve diagnostics
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

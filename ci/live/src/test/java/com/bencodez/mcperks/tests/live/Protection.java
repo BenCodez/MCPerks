@@ -33,6 +33,8 @@ final class Protection implements Listener {
     }
 
     private Block lastClick;
+    private final java.util.Iterator<Material> hoes = java.util.Arrays.stream(Material.values())
+            .filter(material -> !material.isLegacy() && material.name().endsWith("_HOE")).iterator();
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void clicked(PlayerInteractEvent event) {
@@ -148,6 +150,8 @@ final class Protection implements Listener {
     }
 
     private void harvest(int x, boolean denied) {
+        lastClick = null;
+        seedsDuringReplant = -1;
         Block crop = at(x, 2);
         crop.getRelative(BlockFace.DOWN).setType(Material.FARMLAND);
         Ageable wheat = (Ageable) Material.WHEAT.createBlockData();
@@ -165,19 +169,55 @@ final class Protection implements Listener {
                     "incorrect seed consumption");
             if (denied) {
                 probe.check(!inv.contains(Material.WHEAT), "protected crop gave drops");
-                harvest(1, false);
+                noHarvest(Material.IRON_HOE, 0, () -> noHarvest(Material.STICK, 4, this::nextHoe));
             } else {
                 probe.check(inv.contains(Material.WHEAT), "AutoPickup did not collect the base drop");
                 int wheatCount = inv.all(Material.WHEAT).values().stream().mapToInt(ItemStack::getAmount).sum();
                 for (Entity entity : crop.getWorld().getNearbyEntities(crop.getLocation(), 3, 3, 3)) {
-                    if (entity instanceof org.bukkit.entity.Item item && item.getItemStack().getType() == Material.WHEAT) {
-                        wheatCount += item.getItemStack().getAmount();
-                    }
+                    if (!(entity instanceof org.bukkit.entity.Item item)) continue;
+                    Material type = item.getItemStack().getType();
+                    if (type == Material.WHEAT) wheatCount += item.getItemStack().getAmount();
+                    // Isolate repeated clicks before Farmer drops can merge with the next harvest.
+                    if (type == Material.WHEAT || type == Material.WHEAT_SEEDS) item.remove();
                 }
                 probe.check(wheatCount == 2, "expected one wheat and one Farmer bonus, got " + wheatCount);
-                place(3, EquipmentSlot.HAND, true);
+                nextHoe();
             }
         });
+    }
+
+    private void noHarvest(Material tool, int seeds, Runnable next) {
+        PlayerInventory inv = player.getInventory();
+        inv.clear();
+        inv.setItemInMainHand(new ItemStack(tool));
+        if (seeds > 0) inv.setItem(9, new ItemStack(Material.WHEAT_SEEDS, seeds));
+        Block crop = at(1, 2);
+        crop.getRelative(BlockFace.DOWN).setType(Material.FARMLAND);
+        Ageable wheat = (Ageable) Material.WHEAT.createBlockData();
+        wheat.setAge(wheat.getMaximumAge());
+        crop.setBlockData(wheat);
+        lastClick = null;
+        probe.getLogger().info("PROBE_ACTION harvest");
+        probe.later(9, () -> {
+            probe.check(crop.equals(lastClick) && wheat.equals(crop.getBlockData()), "invalid harvest: " + tool);
+            probe.check(!inv.contains(Material.WHEAT) && (seeds == 0 ? inv.getItem(9) == null
+                    : inv.getItem(9).getAmount() == seeds), "invalid harvest changed inventory");
+            next.run();
+        });
+    }
+
+    private void nextHoe() {
+        if (!hoes.hasNext()) {
+            place(3, EquipmentSlot.HAND, true);
+            return;
+        }
+        Material hoe = hoes.next();
+        probe.getLogger().info("Harvest test: " + hoe);
+        PlayerInventory inv = player.getInventory();
+        inv.clear();
+        inv.setItemInMainHand(new ItemStack(hoe));
+        inv.setItem(9, new ItemStack(Material.WHEAT_SEEDS, 4));
+        harvest(1, false);
     }
 
     // Drive Bukkit's actual listeners. Simulate vanilla consumption only after approval.

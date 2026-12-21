@@ -10,6 +10,24 @@ import com.bencodez.mcperks.configs.*;
 
 class AudiencePermissionTest {
 	@Test
+	void warnsOnlyWhenGlobalTownyScopeFallsBack() {
+		Config config = mock(Config.class);
+		var data = new org.bukkit.configuration.file.YamlConfiguration();
+		data.set("PerkSystemType", "TOWNY");
+		when(config.getData()).thenReturn(data);
+		when(config.getPerkSystemType()).thenCallRealMethod();
+		var manager = mock(org.bukkit.plugin.PluginManager.class);
+		try (var bukkit = mockStatic(org.bukkit.Bukkit.class)) {
+			bukkit.when(org.bukkit.Bukkit::getPluginManager).thenReturn(manager);
+			assertEquals(PerkSystemType.ALL, config.getPerkSystemType());
+			verify(config).warnTownyFallback();
+			when(manager.getPlugin("Towny")).thenReturn(mock(org.bukkit.plugin.Plugin.class));
+			assertEquals(PerkSystemType.TOWNY, config.getPerkSystemType());
+			verify(config, times(1)).warnTownyFallback();
+		}
+	}
+
+	@Test
 	void keepsDifferentPerkNodesIndependent() {
 		ConfigPerks config = mock(ConfigPerks.class, CALLS_REAL_METHODS);
 		var miner = new org.bukkit.configuration.file.YamlConfiguration();

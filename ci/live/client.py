@@ -32,7 +32,7 @@ def string(value):
     return varint(len(data)) + data
 
 
-def play(root, controls):
+def play(root, controls, name="PerkTester", identity=1):
     import io
     packets = json.loads((root / "packets.json").read_text())
     version = json.loads((root / "version.json").read_text())
@@ -52,11 +52,15 @@ def play(root, controls):
         def reply(name, data=b""):
             send(packets[phase]["serverbound"]["minecraft:" + name]["protocol_id"], data)
 
+        sequence = 0
+
         def interact(cue):
+            nonlocal sequence
             # Called by the console reader only after the plugin sets up the arena.
             print("Client action", cue, flush=True)
             if cue in ("protected", "harvest"):
-                x, sequence = (3, 1) if cue == "protected" else (1, 2)
+                sequence += 1
+                x = 3 if cue == "protected" else 1
                 pos = struct.pack(">Q", (x << 38) | (2 << 12) | 65)
                 hit = pos + varint(1) + struct.pack(">fff??", 0.5, 0.85, 0.5, False, False)
                 reply("use_item_on", varint(0) + hit + varint(sequence))
@@ -64,7 +68,7 @@ def play(root, controls):
                 raise ValueError(cue)
 
         send(0, varint(protocol) + string("127.0.0.1") + struct.pack(">H", 25565) + varint(2))
-        send(0, string("PerkTester") + uuid.UUID(int=1).bytes)
+        send(0, string(name) + uuid.UUID(int=identity).bytes)
         names = {state: {p["protocol_id"]: key.split(":")[-1]
                          for key, p in packets[state]["clientbound"].items()}
                  for state in ("login", "configuration", "play")}
