@@ -124,7 +124,7 @@ def boot(directory, scenario):
             raise RuntimeError(error.group())
         for failure in ("Error occurred while disabling", "generated an exception", "Could not pass event",
                         "Deferred user-cache cleanup failed", "Failed to shut down", "Unable to restore perk",
-                        "Unable to resolve owner for", "zip file closed"):
+                        "Unable to resolve owner for", "Partial restore of", "zip file closed"):
             if failure in log:
                 raise RuntimeError(failure)
 

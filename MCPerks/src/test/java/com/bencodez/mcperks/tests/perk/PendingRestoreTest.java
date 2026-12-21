@@ -1,0 +1,87 @@
+package com.bencodez.mcperks.tests.perk;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
+
+import java.lang.reflect.Field;
+import java.util.UUID;
+
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
+
+import com.bencodez.mcperks.MCPerksMain;
+import com.bencodez.mcperks.configs.ConfigPerks;
+import com.bencodez.mcperks.perk.Perk;
+import com.bencodez.mcperks.perk.PerkHandler;
+import com.bencodez.mcperks.perk.PerkSystemType;
+import com.bencodez.mcperks.userapi.MCPerksUser;
+
+class PendingRestoreTest {
+	private final MCPerksMain main = mock(MCPerksMain.class, RETURNS_DEEP_STUBS);
+	private final Perk perk = mock(Perk.class, CALLS_REAL_METHODS);
+	private final MCPerksUser user = mock(MCPerksUser.class);
+	private final YamlConfiguration data = new YamlConfiguration();
+	private final String owner = UUID.randomUUID().toString();
+	private final String path = "OfflinePerk." + owner + ".Miner";
+
+	@BeforeEach
+	void setup() throws Exception {
+		Field field = Perk.class.getDeclaredField("plugin");
+		field.setAccessible(true);
+		field.set(perk, main);
+		doReturn("Miner").when(perk).getPerk();
+		doReturn(PerkSystemType.PLAYER).when(perk).getPerkType();
+		when(user.getUUID()).thenReturn(owner);
+		when(main.getMcperksServerData().getData()).thenReturn(data);
+		when(main.getMcperksUserManager().getMCPerksUser("Alex")).thenReturn(user);
+	}
+
+	@Test
+	void savedDurationReservesSlotBeforeChargingOrForcing() {
+		long deadline = System.currentTimeMillis() + 60000;
+		data.set(path + ".Experiaton", deadline);
+		PerkHandler handler = main.getPerkHandler();
+		try (MockedStatic<ConfigPerks> config = mockStatic(ConfigPerks.class)) {
+			ConfigPerks messages = mock(ConfigPerks.class);
+			config.when(ConfigPerks::getInstance).thenReturn(messages);
+			when(messages.getPerkAlreayActive("Miner")).thenReturn("pending");
+			perk.runPerk(user);
+			perk.runPerkPerk(user, false);
+			perk.forcePerk("Alex", 60);
+			perk.activatePerk(user, 60);
+			verify(user, times(4)).sendMessage("pending");
+			verify(user, never()).addActivation(anyInt());
+			verify(user, never()).addActivation(anyString(), anyInt());
+			verify(user, never()).setPerkCoolDown(eq(perk), anyLong());
+			verifyNoInteractions(handler);
+			assertEquals(deadline, data.getLong(path + ".Experiaton"));
+		}
+		data.set(path, null);
+		perk.activatePerk(user, 60);
+		verify(handler).activePerk(perk, user, 60, null);
+	}
+
+	@Test
+	void permanentGlobalReservesAllOwnersUntilExpiredOrCleared() {
+		data.set(path + ".Experiaton", -1L);
+		when(user.getUUID()).thenReturn(UUID.randomUUID().toString());
+		perk.activatePerk(user, 30);
+		doReturn(PerkSystemType.ALL).when(perk).getPerkType();
+		try (MockedStatic<ConfigPerks> config = mockStatic(ConfigPerks.class)) {
+			ConfigPerks messages = mock(ConfigPerks.class);
+			config.when(ConfigPerks::getInstance).thenReturn(messages);
+			when(messages.getPerkAlreayActive("Miner")).thenReturn("pending");
+			perk.activatePerk(user, 40);
+			verify(user).sendMessage("pending");
+			verify(main).retryOfflinePerk(owner, "Miner");
+		}
+		data.set(path + ".Experiaton", 1L);
+		perk.activatePerk(user, 50);
+		PerkHandler handler = main.getPerkHandler();
+		verify(handler).activePerk(perk, user, 30, null);
+		verify(handler, never()).activePerk(perk, user, 40, null);
+		verify(handler).activePerk(perk, user, 50, null);
+	}
+}

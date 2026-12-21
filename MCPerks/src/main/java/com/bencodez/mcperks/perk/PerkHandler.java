@@ -14,6 +14,7 @@ import java.util.Calendar;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
@@ -29,6 +30,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 import org.bukkit.Bukkit;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 
 import com.bencodez.advancedcore.api.messages.PlaceholderUtils;
@@ -127,6 +130,7 @@ public class PerkHandler {
 	}
 
 	public void activePerk(Perk perk, MCPerksUser user, int length, Timestamp timestamp, Runnable granted) {
+		if (timestamp == null && perk.rejectPendingRestore(user)) return;
 		final Perk clone = perk.clone();
 		clone.setActivater(user);
 		clone.getEffectedPlayers().clear();
@@ -207,10 +211,10 @@ public class PerkHandler {
 		}
 
 		if (clone.isOnlyGiveOnce()) {
-			var original = clone.getEffectedPlayers();
+			List<String> original = clone.getEffectedPlayers();
 			if (timestamp != null) {
 				String path = "OfflinePerk." + user.getUUID() + "." + clone.getPerk() + ".Recipients";
-				var data = plugin.getMcperksServerData().getData();
+				FileConfiguration data = plugin.getMcperksServerData().getData();
 				if (data.isList(path)) original = new ArrayList<>(data.getStringList(path));
 			}
 			clone.restoreRecipients(original);
@@ -501,8 +505,8 @@ public class PerkHandler {
 
 	public synchronized void checkQue() {
 		while (!que.isEmpty() && activePerks.isEmpty()) {
-			var iterator = que.entrySet().iterator();
-			var entry = iterator.next();
+			Iterator<Entry<MCPerksUser, Perk>> iterator = que.entrySet().iterator();
+			Entry<MCPerksUser, Perk> entry = iterator.next();
 			MCPerksUser user = entry.getKey();
 			Perk current = loadedPerks.get(entry.getValue().getPerk());
 			iterator.remove();
@@ -634,12 +638,12 @@ public class PerkHandler {
 	public void loadActivePerks() {
 		// Snapshot before startup consumes OfflinePerk. The legacy scan must never
 		// rediscover a restored permanent grant as a fresh activation.
-		var saved = plugin.getMcperksServerData().getData().getConfigurationSection("OfflinePerk");
-		var savedGrants = new java.util.HashSet<String>();
-		var savedGlobal = new java.util.HashSet<String>();
+		ConfigurationSection saved = plugin.getMcperksServerData().getData().getConfigurationSection("OfflinePerk");
+		java.util.Set<String> savedGrants = new java.util.HashSet<String>();
+		java.util.Set<String> savedGlobal = new java.util.HashSet<String>();
 		if (saved != null) {
 			for (String id : saved.getKeys(false)) {
-				var records = saved.getConfigurationSection(id);
+				ConfigurationSection records = saved.getConfigurationSection(id);
 				if (records == null) continue;
 				for (String name : records.getKeys(false)) {
 					savedGrants.add(id + "." + name);
@@ -647,8 +651,8 @@ public class PerkHandler {
 				}
 			}
 		}
-		var definitions = new ArrayList<>(getLoadedPerks().values());
-		var permanentGlobal = new java.util.HashSet<String>();
+		List<Perk> definitions = new ArrayList<>(getLoadedPerks().values());
+		java.util.Set<String> permanentGlobal = new java.util.HashSet<String>();
 		for (Perk definition : definitions) {
 			if (definition.getPerkType() == PerkSystemType.ALL
 					&& plugin.getMcperksServerData().getPerkExperation(definition) == -1) {
@@ -656,7 +660,7 @@ public class PerkHandler {
 			}
 		}
 		plugin.getBukkitScheduler().runTaskAsynchronously(plugin, () -> {
-			var global = new java.util.HashSet<>(savedGlobal);
+			java.util.Set<String> global = new java.util.HashSet<>(savedGlobal);
 			for (String uuid : plugin.getUserManager().getAllUUIDs()) {
 				if (!plugin.isEnabled()) return;
 				MCPerksUser user = plugin.getMcperksUserManager().getMCPerksUser(UUID.fromString(uuid));
