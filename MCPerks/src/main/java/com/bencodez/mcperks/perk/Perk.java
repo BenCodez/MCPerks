@@ -14,6 +14,7 @@ import java.util.Set;
 import java.util.Timer;
 import java.util.TimerTask;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -31,6 +32,7 @@ import com.bencodez.mcperks.MCPerksMain;
 import com.bencodez.mcperks.configs.ConfigPerks;
 import com.bencodez.mcperks.configs.PerkDuration;
 import com.bencodez.mcperks.configs.Lang;
+import com.bencodez.mcperks.data.ServerData;
 import com.bencodez.mcperks.userapi.MCPerksUser;
 import com.bencodez.simpleapi.array.ArrayUtils;
 import com.bencodez.simpleapi.messages.MessageAPI;
@@ -314,6 +316,7 @@ public class Perk {
 	 * @param length length
 	 */
 	public void activatePerk(MCPerksUser user, int length) {
+		if (rejectPendingRestore(user)) return;
 		activater = user;
 		plugin.getPerkHandler().activePerk(this, user, length, null);
 	}
@@ -492,6 +495,7 @@ public class Perk {
 	}
 
 	public void execute(MCPerksUser user, int length) {
+		if (rejectPendingRestore(user)) return;
 		startCooldowns(user);
 		activatePerk(user, length);
 	}
@@ -504,7 +508,7 @@ public class Perk {
 	}
 
 	public void setServerCoolDownTime(long time) {
-		var server = plugin.getMcperksServerData();
+		ServerData server = plugin.getMcperksServerData();
 		server.getData().set(getPerk() + ".CoolDown", time);
 		server.saveData();
 	}
@@ -910,10 +914,40 @@ public class Perk {
 		return true;
 	}
 
+	// The persisted record owns this slot until the async callback has installed the grant.
+	// Keep it separate from isPerkActive: disable-on-click needs an actual active instance.
+	boolean rejectPendingRestore(MCPerksUser user) {
+		ConfigurationSection pending = plugin.getMcperksServerData().getData().getConfigurationSection("OfflinePerk");
+		if (pending == null) return false;
+		long now = System.currentTimeMillis();
+		String suffix = "." + getPerk() + ".Experiaton";
+		if (getPerkType() == PerkSystemType.ALL) {
+			for (String id : pending.getKeys(false)) {
+				if (PerkDuration.remainingSeconds(pending.getLong(id + suffix), now) != 0) {
+					try {
+						UUID.fromString(id);
+					} catch (IllegalArgumentException malformed) {
+						continue;
+					}
+					return reportPendingRestore(user, id);
+				}
+			}
+		} else if (user != null && PerkDuration.remainingSeconds(pending.getLong(user.getUUID() + suffix), now) != 0) {
+			return reportPendingRestore(user, user.getUUID());
+		}
+		return false;
+	}
+
+	private boolean reportPendingRestore(MCPerksUser user, String owner) {
+		plugin.retryOfflinePerk(owner, getPerk());
+		if (user != null) user.sendMessage(ConfigPerks.getInstance().getPerkAlreayActive(getPerk()));
+		return true;
+	}
+
 	public void runPerk(MCPerksUser user) {
 		PerkHandler handler = plugin.getPerkHandler();
 		synchronized (handler) {
-			if (!handler.activating.add(getPerk())) {
+			if (rejectPendingRestore(user) || !handler.activating.add(getPerk())) {
 				return;
 			}
 			try {
@@ -971,6 +1005,7 @@ public class Perk {
 	}
 
 	public void runPerkPerk(MCPerksUser user, boolean globalActivation) {
+		if (rejectPendingRestore(user)) return;
 		boolean limited = plugin.getConfigFile().getLimitActivations();
 		boolean usePerkCredit = limited && user.getActivations(getPerk()) > 0;
 		if (limited && !usePerkCredit && user.getActivations() <= 0) {
@@ -978,7 +1013,8 @@ public class Perk {
 			return;
 		}
 		// Queued requests are revalidated when dequeued. No credit is reserved here.
-		if (!plugin.getPerkHandler().getActivePerks().isEmpty() && plugin.getConfigFile().getPerkQue()) {
+		if (plugin.getConfigFile().getPerkQue()
+				&& (!plugin.getPerkHandler().getActivePerks().isEmpty() || plugin.hasPendingRestores())) {
 			if (!plugin.getPerkHandler().enqueue(user, this)) {
 				user.sendMessage(Lang.getInstance().getData().getString("AlreadyQueued", "&cYou already have a perk queued."));
 				return;
@@ -993,7 +1029,7 @@ public class Perk {
 			user.addActivation(-1);
 		}
 		// Only failures before effect dispatch are safe to refund.
-		var granted = new java.util.concurrent.atomic.AtomicBoolean();
+		AtomicBoolean granted = new AtomicBoolean();
 		try {
 			activater = user;
 			plugin.getPerkHandler().activePerk(this, user, getTime(), null, () -> granted.set(true));
@@ -1090,8 +1126,12 @@ public class Perk {
 	}
 
 	public void setExperation(MCPerksUser user, long experation) {
+		setExperation(user, experation, false);
+	}
+
+	void setExperation(MCPerksUser user, long experation, boolean restoring) {
 		if (getPerkType().equals(PerkSystemType.ALL)) {
-			MCPerksMain.plugin.getMcperksServerData().setPerkExperation(this, experation);
+			MCPerksMain.plugin.getMcperksServerData().setPerkExperation(this, experation, restoring);
 		} else {
 			user.setPerkExperation(this, experation);
 		}

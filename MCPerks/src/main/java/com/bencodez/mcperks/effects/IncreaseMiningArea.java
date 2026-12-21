@@ -3,6 +3,7 @@
  */
 package com.bencodez.mcperks.effects;
 
+import java.util.List;
 import java.util.Map.Entry;
 
 import org.bukkit.Bukkit;
@@ -187,15 +188,17 @@ public class IncreaseMiningArea {
 
 	public boolean canBreakBlock(Player p, Block b, MCPerksMain plugin) {
 		BlockBreakEvent block = new BlockBreakEvent(b, p);
-		MCPerksMain.plugin.getEffectHandler().getBlockBreakEvents().add(block);
-		b.setMetadata("blockbreakevent-ignore", new FixedMetadataValue(plugin, true));
-		Bukkit.getPluginManager().callEvent(block);
-		b.removeMetadata("blockbreakevent-ignore", plugin);
-		if (!block.isCancelled()) {
-			return true;
+		List<BlockBreakEvent> validations = MCPerksMain.plugin.getEffectHandler().getBlockBreakEvents();
+		validations.add(block);
+		try {
+			b.setMetadata("blockbreakevent-ignore", new FixedMetadataValue(plugin, true));
+			Bukkit.getPluginManager().callEvent(block);
+			return !block.isCancelled();
+		} finally {
+			// Cancelled validations skip the normal ignoreCancelled listener.
+			validations.remove(block);
+			b.removeMetadata("blockbreakevent-ignore", plugin);
 		}
-
-		return false;
 	}
 
 }

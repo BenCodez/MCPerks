@@ -5,10 +5,14 @@ import com.bencodez.mcperks.configs.PerkDuration;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.HashMap;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.HandlerList;
 import org.bukkit.plugin.PluginManager;
@@ -44,6 +48,7 @@ import com.bencodez.mcperks.perk.PerkSystemType;
 import com.bencodez.mcperks.placeholder.MCPerksExpansion;
 import com.bencodez.mcperks.rewardedit.MCPerksRewardEditActivations;
 import com.bencodez.mcperks.scheduling.OwnerTasks;
+import com.bencodez.mcperks.userapi.MCPerksUser;
 import com.bencodez.mcperks.userapi.UserManager;
 import com.bencodez.mcperks.version.Only121VersionHandle;
 import com.bencodez.mcperks.version.Post123VersionHandle;
@@ -123,8 +128,8 @@ public class MCPerksMain extends AdvancedCorePlugin {
 
 	public void loadListeners() {
 		OwnerTasks.initialize(this);
-		var before = new java.util.concurrent.CopyOnWriteArrayList<Runnable>();
-		var after = new java.util.concurrent.CopyOnWriteArrayList<Runnable>();
+		List<Runnable> before = new java.util.concurrent.CopyOnWriteArrayList<Runnable>();
+		List<Runnable> after = new java.util.concurrent.CopyOnWriteArrayList<Runnable>();
 		beforeReload = before;
 		afterReload = after;
 		EffectListeners effects = new EffectListeners(this);
@@ -169,7 +174,11 @@ public class MCPerksMain extends AdvancedCorePlugin {
 		for (Perk perk : getPerkHandler().getActivePerks()) {
 			if (perk.isActive()) getMcperksServerData().saveOfflinePerk(perk);
 		}
-		if (!getPerkHandler().getActivePerks().isEmpty()) getMcperksServerData().saveData();
+		if (!getPerkHandler().getActivePerks().isEmpty()) {
+			getMcperksServerData().saveData();
+		} else if (getMcperksServerData() != null) {
+			getMcperksServerData().flushRestoreSave();
+		}
 		for (Perk perk : getPerkHandler().getActivePerks()) {
 			try {
 				perk.suspendForRestart();
@@ -206,7 +215,15 @@ public class MCPerksMain extends AdvancedCorePlugin {
 			versionHandle = new Post123VersionHandle();
 		}
 
-		getBukkitScheduler().runTask(this, this::restoreOfflinePerks);
+		scanningRestores = true;
+		getBukkitScheduler().runTask(this, () -> {
+			try {
+				restoreOfflinePerks();
+			} finally {
+				scanningRestores = false;
+				if (isEnabled()) getPerkHandler().checkQue();
+			}
+		});
 
 		getJavascriptEngineRequests().add(new JavascriptPlaceholderRequest("MCPerks") {
 
@@ -224,7 +241,7 @@ public class MCPerksMain extends AdvancedCorePlugin {
 			}
 		});
 
-		for (var player : Bukkit.getOnlinePlayers()) {
+		for (Player player : Bukkit.getOnlinePlayers()) {
 			OwnerTasks.run(this, player, () -> effectHandler.reconcileModifiers(player), () -> {});
 		}
 
@@ -459,7 +476,7 @@ public class MCPerksMain extends AdvancedCorePlugin {
 
 	@Override
 	public void reload() {
-		var finish = afterReload;
+		List<Runnable> finish = afterReload;
 		beforeReload.forEach(Runnable::run);
 		try {
 			reloadConfiguration();
@@ -496,13 +513,96 @@ public class MCPerksMain extends AdvancedCorePlugin {
 		getOptions().setFormatNoPerms(Lang.getInstance().getNoPermission());
 	}
 
+	private final java.util.Map<String, Long> restoring = new java.util.concurrent.ConcurrentHashMap<>();
+	private volatile boolean scanningRestores;
+
+	public boolean hasPendingRestores() {
+		if (scanningRestores && getMcperksServerData().getData().isConfigurationSection("OfflinePerk")) return true;
+		long now = System.currentTimeMillis();
+		for (long deadline : restoring.values()) {
+			if (PerkDuration.remainingSeconds(deadline, now) != 0) return true;
+		}
+		return false;
+	}
+
+	private void finishRestore(String path, PerkHandler owner) {
+		restoring.remove(path);
+		// A failed or expired lookup may never produce a deactivation event.
+		if (!scanningRestores && isEnabled() && owner == getPerkHandler() && !hasPendingRestores()) {
+			owner.checkQue();
+		}
+	}
+
+	// A later activation retries failed lookups without replacing the purchased grant.
+	public void retryOfflinePerk(String uuid, String name) {
+		if (!isEnabled() || restoring.containsKey("OfflinePerk." + uuid + "." + name)) return;
+		getBukkitScheduler().runTask(this, () -> {
+			if (!isEnabled()) return;
+			// A failed lookup may already have released the queue to another grant.
+			// Keep the original saved for the next attempt if the slot is in use.
+			if (getConfigFile().getPerkQue()
+					&& (!getPerkHandler().getActivePerks().isEmpty() || hasPendingRestores())) return;
+			long deadline = getMcperksServerData().getData().getLong("OfflinePerk." + uuid + "." + name + ".Experiaton");
+			if (PerkDuration.remainingSeconds(deadline, System.currentTimeMillis()) != 0) {
+				restoreOfflinePerk(uuid, name, deadline);
+			}
+		});
+	}
+
+	private void restoreOfflinePerk(String uuid, String name, long deadline) {
+		String path = "OfflinePerk." + uuid + "." + name;
+		PerkHandler owner = getPerkHandler();
+		if (restoring.putIfAbsent(path, deadline) != null) return;
+		try {
+			// A UUID alone may need a storage lookup. AdvancedCore returns the
+			// resolved user to the server scheduler without blocking startup.
+			getUserManager().getUserAsync(UUID.fromString(uuid), resolved -> {
+				try {
+					if (!isEnabled() || owner != getPerkHandler()) return;
+					FileConfiguration current = getMcperksServerData().getData();
+					if (current.getLong(path + ".Experiaton") != deadline) return;
+					Perk definition = owner.getPerk(name);
+					if (definition == null) return;
+					int remaining = PerkDuration.remainingSeconds(deadline, System.currentTimeMillis());
+					if (remaining != 0) {
+						MCPerksUser user = new MCPerksUser(this, resolved);
+						// Once dispatch starts a partial failure may already have issued rewards.
+						AtomicBoolean dispatched = new AtomicBoolean();
+						try {
+							owner.activePerk(definition, user, remaining, new Timestamp(deadline), () -> dispatched.set(true));
+						} catch (RuntimeException failure) {
+							if (!dispatched.get()) throw failure;
+							getLogger().log(java.util.logging.Level.WARNING, "Partial restore of " + name, failure);
+						}
+					}
+					current.set(path, null);
+					ConfigurationSection records = current.getConfigurationSection("OfflinePerk." + uuid);
+					if (records != null && records.getKeys(false).isEmpty()) current.set("OfflinePerk." + uuid, null);
+					ConfigurationSection root = current.getConfigurationSection("OfflinePerk");
+					if (root != null && root.getKeys(false).isEmpty()) current.set("OfflinePerk", null);
+					getMcperksServerData().queueRestoreSave();
+				} catch (RuntimeException failure) {
+					getLogger().log(java.util.logging.Level.WARNING, "Unable to restore perk " + name, failure);
+				} finally {
+					finishRestore(path, owner);
+				}
+			}, failure -> {
+				finishRestore(path, owner);
+				getLogger().log(java.util.logging.Level.WARNING, "Unable to resolve owner for " + name, failure);
+			});
+		} catch (RuntimeException failure) {
+			finishRestore(path, owner);
+			getLogger().log(java.util.logging.Level.WARNING, "Unable to restore perk " + name, failure);
+		}
+	}
+
 	private void restoreOfflinePerks() {
 		if (!isEnabled()) return;
-		var data = getMcperksServerData().getData();
-		var saved = data.getConfigurationSection("OfflinePerk");
+		FileConfiguration data = getMcperksServerData().getData();
+		ConfigurationSection saved = data.getConfigurationSection("OfflinePerk");
 		if (saved == null) return;
 		for (String uuid : saved.getKeys(false)) {
-			var entries = saved.getConfigurationSection(uuid);
+			ConfigurationSection entries = saved.getConfigurationSection(uuid);
 			if (entries == null) continue;
 			for (String name : entries.getKeys(false)) {
 				// Preserve the original on-disk spelling and absolute millisecond deadline.
@@ -512,19 +612,12 @@ public class MCPerksMain extends AdvancedCorePlugin {
 					entries.set(name, null);
 					continue;
 				}
-				Perk definition = getPerkHandler().getPerk(name);
-				if (definition == null) continue;
-				try {
-					var user = getMcperksUserManager().getMCPerksUser(UUID.fromString(uuid));
-					getPerkHandler().activePerk(definition, user, seconds, new Timestamp(deadline));
-					entries.set(name, null);
-				} catch (RuntimeException failure) {
-					getLogger().log(java.util.logging.Level.WARNING, "Unable to restore perk " + name, failure);
-				}
+				if (getPerkHandler().getPerk(name) == null) continue;
+				restoreOfflinePerk(uuid, name, deadline);
 			}
 			if (entries.getKeys(false).isEmpty()) saved.set(uuid, null);
 		}
 		if (saved.getKeys(false).isEmpty()) data.set("OfflinePerk", null);
-		getMcperksServerData().saveData();
+		getMcperksServerData().queueRestoreSave();
 	}
 }

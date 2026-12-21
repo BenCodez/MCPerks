@@ -1,0 +1,54 @@
+name: Live MCPerks
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    name: ${{ matrix.server }} ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        server: [paper, spigot]
+        version: ${{ fromJSON((github.event_name == 'schedule' || github.head_ref == 'ci/live-servers') && '["26.4","1.21.11"]' || '["26.4"]') }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Package and compile external test plugin
+        run: |
+          mvn -B -U -ntp -f MCPerks/pom.xml -Ptests -DskipTests clean package
+          bash ci/live/compile.sh
+      - name: Prepare isolated server
+        id: prepare
+        run: python3 ci/live/prepare.py ${{ matrix.server }} ${{ matrix.version }}
+      - name: Exercise activation, reload and expiration
+        run: python3 ci/live/run.py smoke
+      - name: Verify stored grants and credit accounting across restarts
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: python3 ci/live/run.py restart
+      - name: Check native breaks and cancellable events with WorldGuard
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: python3 ci/live/run.py protection
+      - name: Preserve diagnostics
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: logs-${{ matrix.server }}-${{ matrix.version }}
+          path: ${{ runner.temp }}/mcperks-live/*.log
+          retention-days: 5
+          if-no-files-found: ignore
