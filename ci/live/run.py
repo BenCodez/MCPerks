@@ -184,6 +184,7 @@ if __name__ == "__main__":
     elif case in ("restart", "mysql"):
         if case == "mysql":
             settings.write_text(settings.read_text().replace("DataStorage: SQLITE", "DataStorage: MYSQL")
+                                .replace("  Port: 3306", "  Port: 3306\n  UseSSL: true")
                                 .replace("Host: ''", "Host: '127.0.0.1'")
                                 .replace("Database: ''", "Database: 'mcperks_ci'")
                                 .replace("Username: ''", "Username: 'perk_ci'")
