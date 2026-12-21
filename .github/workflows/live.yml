@@ -31,7 +31,7 @@ jobs:
           java-version: '25'
       - name: Package and compile external test plugin
         run: |
-          mvn -B -ntp -f MCPerks/pom.xml -Ptests -DskipTests clean package
+          mvn -B -U -ntp -f MCPerks/pom.xml -Ptests -DskipTests clean package
           bash ci/live/compile.sh
       - name: Prepare isolated server
         id: prepare
