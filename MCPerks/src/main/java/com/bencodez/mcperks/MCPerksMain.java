@@ -172,7 +172,11 @@ public class MCPerksMain extends AdvancedCorePlugin {
 		}
 		getPerkHandler().clearQueue();
 		for (Perk perk : getPerkHandler().getActivePerks()) {
-			if (perk.isActive()) getMcperksServerData().saveOfflinePerk(perk);
+			try {
+				if (perk.isActive()) getMcperksServerData().saveOfflinePerk(perk);
+			} catch (RuntimeException failure) {
+				getLogger().log(java.util.logging.Level.SEVERE, "Unable to save " + perk.getPerk(), failure);
+			}
 		}
 		if (!getPerkHandler().getActivePerks().isEmpty()) {
 			getMcperksServerData().saveData();
@@ -493,7 +497,18 @@ public class MCPerksMain extends AdvancedCorePlugin {
 		getPerkHandler().reload();
 		commandLoader.loadTabComplete();
 		updateHook();
-		reloadAdvancedCore(true);
+		getMcperksUserManager().holdPreferences(Bukkit.getOnlinePlayers());
+		reloadAdvancedCoreAsync(true).whenComplete((ignored, failure) -> {
+			if (failure != null) {
+				getLogger().warning("User storage reload did not complete: " + failure.getMessage());
+				return;
+			}
+			if (!isEnabled()) return;
+			// The reload emptied the user cache. Fill it again before listeners need it on the server thread.
+			for (Player player : Bukkit.getOnlinePlayers()) {
+				getMcperksUserManager().getMCPerksUser(player).cache();
+			}
+		});
 	}
 
 	/**

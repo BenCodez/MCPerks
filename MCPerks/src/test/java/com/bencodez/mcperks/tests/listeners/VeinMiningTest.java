@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -36,8 +37,11 @@ import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.inventory.meta.Damageable;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
@@ -335,6 +339,50 @@ class VeinMiningTest {
         }
     }
 
+    @ParameterizedTest
+    @CsvSource({"100,95,true", "100,101,true", "100,102,false"})
+    void repairKeepsTheVeinGoingButUnexpectedWearStopsIt(int before, int after, boolean continues) throws Exception {
+        try (var fixture = new Fixture()) {
+            Block first = fixture.ore(1);
+            Block second = fixture.ore(2);
+            fixture.wear(before);
+            when(fixture.player.breakBlock(first)).thenAnswer(call -> {
+                fixture.wear(after);
+                return true;
+            });
+            when(fixture.player.breakBlock(second)).thenReturn(true);
+            fixture.start();
+            while (!fixture.tasks.isEmpty()) fixture.tick();
+            verify(fixture.player, times(continues ? 1 : 0)).breakBlock(second);
+        }
+    }
+
+    @Test
+    void repairBetweenBreaksDoesNotStopTheVein() throws Exception {
+        try (var fixture = new Fixture()) {
+            Block first = fixture.ore(1);
+            fixture.wear(100);
+            when(fixture.player.breakBlock(first)).thenReturn(true);
+            fixture.start();
+            fixture.wear(82);
+            fixture.tick();
+            verify(fixture.player).breakBlock(first);
+        }
+    }
+
+    /** Item metadata that compares by its remaining damage, as the server's implementation does. */
+    private static ItemMeta meta(int damage) {
+        int[] value = { damage };
+        return (ItemMeta) Proxy.newProxyInstance(VeinMiningTest.class.getClassLoader(),
+                new Class<?>[] { ItemMeta.class, Damageable.class }, (proxy, method, args) -> switch (method.getName()) {
+                case "getDamage" -> value[0];
+                case "setDamage" -> { value[0] = (int) args[0]; yield null; }
+                case "equals" -> args[0] instanceof Damageable other && other.getDamage() == value[0];
+                case "hashCode" -> value[0];
+                default -> throw new UnsupportedOperationException(method.getName());
+                });
+    }
+
     private static final class Fixture implements AutoCloseable {
         final MCPerksMain plugin = mock(MCPerksMain.class, RETURNS_DEEP_STUBS);
         final Player player = mock(Player.class);
@@ -407,6 +455,15 @@ class VeinMiningTest {
             when(block.getLocation()).thenReturn(new Location(world, x, 64, 0));
             when(world.getBlockAt(x, 64, 0)).thenReturn(block);
             return block;
+        }
+
+        void wear(int damage) {
+            ItemStack tool = mock(ItemStack.class);
+            when(tool.getType()).thenReturn(Material.IRON_PICKAXE);
+            when(tool.getAmount()).thenReturn(1);
+            when(tool.clone()).thenReturn(tool);
+            when(tool.getItemMeta()).thenAnswer(call -> meta(damage));
+            when(inventory.getItemInMainHand()).thenReturn(tool);
         }
 
         void admit() throws Exception {

@@ -108,7 +108,7 @@ class DurationUnitsTest {
 	@Test
 	void onlyGiveOnceEnrollsLateJoinersForPassiveEffectsWithoutGrantingActions() throws Exception {
 		MCPerksMain previous = MCPerksMain.plugin;
-		try (var config = mockStatic(ConfigPerks.class)) {
+		try (var config = mockStatic(ConfigPerks.class); var bukkit = mockStatic(Bukkit.class)) {
 			MCPerksMain plugin = mock(MCPerksMain.class, RETURNS_DEEP_STUBS);
 			MCPerksMain.plugin = plugin;
 			ConfigPerks data = mock(ConfigPerks.class);
@@ -128,6 +128,7 @@ class DurationUnitsTest {
 			var id = java.util.UUID.randomUUID();
 			when(player.getUniqueId()).thenReturn(id);
 			when(event.getPlayer()).thenReturn(player);
+			bukkit.when(() -> Bukkit.getPlayer(id)).thenReturn(player);
 			var listener = new com.bencodez.mcperks.listeners.EffectListeners(plugin);
 			listener.onPlayerJoin(event);
 			listener.onPlayerJoin(event);

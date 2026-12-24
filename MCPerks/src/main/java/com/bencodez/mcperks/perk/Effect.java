@@ -15,6 +15,7 @@ import com.bencodez.mcperks.MCPerksMain;
 import com.bencodez.mcperks.configs.ConfigPerks;
 import com.bencodez.mcperks.effects.FlyEffect;
 import com.bencodez.mcperks.effects.PotionEffect;
+import com.bencodez.mcperks.scheduling.OwnerTasks;
 import com.bencodez.mcperks.userapi.MCPerksUser;
 
 import lombok.Getter;
@@ -117,6 +118,32 @@ public enum Effect {
 
 	VeinMining;
 
+	/** The scheduler rejects tasks while the plugin is being disabled, so finish the cleanup immediately. */
+	public static void runCleanup(MCPerksMain plugin, Runnable cleanup) {
+		if (plugin.isEnabled() || plugin.getBukkitScheduler().getFoliaLib().isFolia()) {
+			Bukkit.getScheduler().runTask(plugin, cleanup);
+		} else {
+			cleanup.run();
+		}
+	}
+
+	private static void cureSpells(Player player) {
+		// getPotionType takes namespaced keys, which must be lower case.
+		for (PotionEffectType type : new PotionEffectType[] {
+				PotionEffectType.BLINDNESS,
+				MiscUtils.getInstance().getPotionType("nausea", "confusion"),
+				MiscUtils.getInstance().getPotionType("instant_damage", "harm"),
+				PotionEffectType.POISON,
+				MiscUtils.getInstance().getPotionType("slowness", "slow"),
+				MiscUtils.getInstance().getPotionType("mining_fatigue", "slow_digging"),
+				PotionEffectType.WEAKNESS,
+				PotionEffectType.WITHER }) {
+			if (player.hasPotionEffect(type)) {
+				player.removePotionEffect(type);
+			}
+		}
+	}
+
 	public static Effect fromString(String str) {
 		for (Effect eff : values()) {
 			if (eff.toString().equalsIgnoreCase(str)) {
@@ -151,7 +178,7 @@ public enum Effect {
 				for (String potion : perk.getPotions()) {
 					try {
 						if (p.hasPotionEffect(PotionEffectType.getByName(potion))) {
-							Bukkit.getScheduler().runTask(MCPerksMain.plugin, new Runnable() {
+							runCleanup(plugin, new Runnable() {
 
 								@Override
 								public void run() {
@@ -239,38 +266,9 @@ public enum Effect {
 			});
 			break;
 		case CureSpells:
+			// Perks can be activated off the server thread, where the server refuses effect changes.
 			for (Player player : players) {
-				if (player.hasPotionEffect(PotionEffectType.BLINDNESS)) {
-					player.removePotionEffect(PotionEffectType.BLINDNESS);
-				}
-
-				if (player.hasPotionEffect(MiscUtils.getInstance().getPotionType("NAUSEA", "CONFUSION"))) {
-					player.removePotionEffect(MiscUtils.getInstance().getPotionType("NAUSEA", "CONFUSION"));
-				}
-
-				if (player.hasPotionEffect(MiscUtils.getInstance().getPotionType("INSTANT_DAMAGE", "HARM"))) {
-					player.removePotionEffect(MiscUtils.getInstance().getPotionType("INSTANT_DAMAGE", "HARM"));
-				}
-
-				if (player.hasPotionEffect(PotionEffectType.POISON)) {
-					player.removePotionEffect(PotionEffectType.POISON);
-				}
-
-				if (player.hasPotionEffect(MiscUtils.getInstance().getPotionType("SLOWNESS", "SLOW"))) {
-					player.removePotionEffect(MiscUtils.getInstance().getPotionType("SLOWNESS", "SLOW"));
-				}
-
-				if (player.hasPotionEffect(MiscUtils.getInstance().getPotionType("MINING_FATIGUE", "SLOW_DIGGING"))) {
-					player.removePotionEffect(MiscUtils.getInstance().getPotionType("MINING_FATIGUE", "SLOW_DIGGING"));
-				}
-
-				if (player.hasPotionEffect(PotionEffectType.WEAKNESS)) {
-					player.removePotionEffect(PotionEffectType.WEAKNESS);
-				}
-
-				if (player.hasPotionEffect(PotionEffectType.WITHER)) {
-					player.removePotionEffect(PotionEffectType.WITHER);
-				}
+				OwnerTasks.run(plugin, player, () -> cureSpells(player), () -> {});
 			}
 			break;
 		case Fly:

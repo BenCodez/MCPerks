@@ -323,6 +323,11 @@ public class Perk {
 
 	public void addEffectedPlayer(String uuid) {
 		if (!this.effectedPlayers.contains(uuid)) {
+			// Offline data cannot be read on the server thread. Joining checks the ignore setting.
+			if (Bukkit.getPlayer(UUID.fromString(uuid)) == null) {
+				this.effectedPlayers.add(uuid);
+				return;
+			}
 			MCPerksUser user = plugin.getMcperksUserManager().getMCPerksUser(UUID.fromString(uuid));
 			if (!user.isIgnorePerkEffects()) {
 				this.effectedPlayers.add(uuid);
@@ -437,7 +442,12 @@ public class Perk {
 	}
 
 	private void finish(MCPerksUser user, boolean restarting) {
-		setExperation(user, 0);
+		if (restarting && getPerkType() != PerkSystemType.ALL) {
+			// User storage is already closed. OfflinePerk holds the deadline to restore.
+			experation = 0;
+		} else {
+			setExperation(user, 0);
+		}
 		expired = true;
 		setActive(false);
 		// Main.plugin.getEffectHandler().deactivate(this);
@@ -682,13 +692,12 @@ public class Perk {
 		return endMillis < 0 || endMillis > nowMillis;
 	}
 
+	/** Reads the saved expiry. Another grant of this perk may have written it, so the active deadline is unchanged. */
 	public long getExperation(MCPerksUser user) {
 		if (getPerkType().equals(PerkSystemType.ALL)) {
-			experation = MCPerksMain.plugin.getMcperksServerData().getPerkExperation(this);
-		} else {
-			experation = user.getPerkExperation(this);
+			return MCPerksMain.plugin.getMcperksServerData().getPerkExperation(this);
 		}
-		return experation;
+		return user.getPerkExperation(this);
 	}
 
 	/**
@@ -1051,7 +1060,8 @@ public class Perk {
 	}
 
 	public void scheduleDeactivation(final MCPerksUser user) {
-		if (getExperation(user) > 0 && !isLastForever()) {
+		long deadline = experation;
+		if (deadline > 0 && !isLastForever()) {
 			TimerTask deactivate = new TimerTask() {
 
 				@Override
@@ -1061,9 +1071,8 @@ public class Perk {
 					}
 				}
 			};
-			long timemill = getExperation(user);
-			new Timer().schedule(deactivate, new Date(timemill));
-			scheduledExpiry = timemill;
+			new Timer().schedule(deactivate, new Date(deadline));
+			scheduledExpiry = deadline;
 		}
 	}
 
@@ -1218,8 +1227,9 @@ public class Perk {
 	}
 
 	public void startUp(MCPerksUser user) {
-		if (getExperation(user) != 0) {
-			if (getExperation(user) != -1) {
+		experation = getExperation(user);
+		if (experation != 0) {
+			if (experation != -1) {
 				setActive(true);
 				scheduleDeactivation(user);
 			} else {

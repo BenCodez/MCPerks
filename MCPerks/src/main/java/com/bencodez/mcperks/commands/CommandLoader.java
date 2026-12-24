@@ -281,7 +281,7 @@ public class CommandLoader {
 			@Override
 			public void execute(CommandSender sender, String[] args) {
 				Player player = (Player) sender;
-				ArrayList<Perk> perks = (ArrayList<Perk>) plugin.getPerkHandler().getLoadedPerks().values();
+				ArrayList<Perk> perks = new ArrayList<Perk>(plugin.getPerkHandler().getLoadedPerks().values());
 				Perk perk = perks.get(ThreadLocalRandom.current().nextInt(perks.size()));
 				perk.runPerk(plugin.getMcperksUserManager().getMCPerksUser(player));
 			}
@@ -416,6 +416,10 @@ public class CommandLoader {
 			@Override
 			public void execute(CommandSender sender, String[] args) {
 				Perk perk = plugin.getPerkHandler().getPerk(args[2]);
+				if (perk == null) {
+					sender.sendMessage("Unknown perk.");
+					return;
+				}
 				perk.forcePerk(args[1]);
 				sender.sendMessage("Forcefly activated perk " + perk.getPerk() + " for " + args[1]);
 			}
@@ -427,6 +431,10 @@ public class CommandLoader {
 			@Override
 			public void execute(CommandSender sender, String[] args) {
 				Perk perk = plugin.getPerkHandler().getPerk(args[2]);
+				if (perk == null) {
+					sender.sendMessage("Unknown perk.");
+					return;
+				}
 				perk.forcePerk(args[1]);
 				// sender.sendMessage("Forcefly activated perk " + perk.getPerk() + " for " +
 				// args[1]);
@@ -482,9 +490,12 @@ public class CommandLoader {
 
 			@Override
 			public void execute(CommandSender sender, String[] args) {
-				Perk perk = plugin.getPerkHandler().getActivePerk(
-						plugin.getMcperksUserManager().getMCPerksUser(args[1]),
-						plugin.getPerkHandler().getPerk(args[2]));
+				Perk perk = plugin.getPerkHandler().getPerk(args[2]);
+				if (perk == null) {
+					sender.sendMessage("Unknown perk.");
+					return;
+				}
+				perk = plugin.getPerkHandler().getActivePerk(plugin.getMcperksUserManager().getMCPerksUser(args[1]), perk);
 				perk.deactivatePerk(plugin.getMcperksUserManager().getMCPerksUser(args[1]));
 				sender.sendMessage("Forcefly deactivated perk " + perk.getPerk() + " for " + args[1]);
 			}
@@ -644,8 +655,8 @@ public class CommandLoader {
 
 			@Override
 			public void execute(CommandSender sender, String[] args) {
-				MCPerksUser user = plugin.getMcperksUserManager().getMCPerksUser(args[2]);
-				int activations = user.getActivations(args[1]);
+				MCPerksUser user = plugin.getMcperksUserManager().getMCPerksUser(args[1]);
+				int activations = user.getActivations(args[2]);
 				sendMessage(sender, "&bCurrent acivations for " + user.getPlayerName() + ": " + activations);
 			}
 		});

@@ -91,14 +91,15 @@ public class ServerData {
 	}
 
 	public void saveOfflinePerk(Perk perk) {
-		String path = "OfflinePerk." + perk.getActivater().getUUID() + "." + perk.getPerk() + ".Recipients";
-		getData().set(path, perk.isOnlyGiveOnce() ? perk.restartRecipients() : null);
-		if (perk.isLastForever()) {
-			getData().set("OfflinePerk." + perk.getActivater().getUUID() + "." + perk.getPerk() + ".Experiaton", -1);
-		} else {
-			getData().set("OfflinePerk." + perk.getActivater().getUUID() + "." + perk.getPerk() + ".Experiaton",
-					perk.getExperation(perk.getActivater()));
-		}
+		String path = "OfflinePerk." + perk.getActivater().getUUID() + "." + perk.getPerk();
+		// Use the grant's own deadline. The shared record may belong to another grant of the
+		// same perk, and an offline owner's data cannot be read during shutdown.
+		long deadline = perk.isLastForever() ? -1 : perk.getActiveDeadline();
+		long saved = getData().getLong(path + ".Experiaton");
+		// Duplicate grants share this record, so keep the one that lasts longest.
+		if (saved == -1 || (deadline != -1 && saved > deadline)) return;
+		getData().set(path + ".Recipients", perk.isOnlyGiveOnce() ? perk.restartRecipients() : null);
+		getData().set(path + ".Experiaton", deadline);
 	}
 
 }

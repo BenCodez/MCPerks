@@ -14,7 +14,6 @@ import com.bencodez.mcperks.perk.Perk;
  */
 public class MCPerksUser extends com.bencodez.advancedcore.api.user.AdvancedCoreUser {
 
-	@SuppressWarnings("unused")
 	private MCPerksMain plugin;
 
 	@Deprecated
@@ -72,8 +71,23 @@ public class MCPerksUser extends com.bencodez.advancedcore.api.user.AdvancedCore
 		return getUserData().getInt(perk.getPerk() + "_TimesUsed");
 	}
 
+	String getPreference(String key) {
+		try {
+			return getData().getString(key);
+		} catch (IllegalStateException unavailable) {
+			String held = plugin.getMcperksUserManager().heldPreference(getUUID(), key);
+			if (held == null) throw unavailable;
+			return held;
+		}
+	}
+
+	private void setPreference(String key, boolean value) {
+		getData().setString(key, "" + value);
+		plugin.getMcperksUserManager().updateHeldPreference(getUUID(), key, "" + value);
+	}
+
 	public boolean isUseBossBar() {
-		String str = getData().getString("UseBossBar");
+		String str = getPreference("UseBossBar");
 		if (str == null || str.isEmpty()) {
 			return true;
 		}
@@ -114,7 +128,7 @@ public class MCPerksUser extends com.bencodez.advancedcore.api.user.AdvancedCore
 	}
 
 	public void setUseBossBar(boolean b) {
-		getData().setString("UseBossBar", "" + b);
+		setPreference("UseBossBar", b);
 	}
 
 	public int getActivations() {
@@ -151,11 +165,11 @@ public class MCPerksUser extends com.bencodez.advancedcore.api.user.AdvancedCore
 	}
 
 	public boolean isIgnorePerkEffects() {
-		return getData().getBoolean("IgnoreEffects");
+		return Boolean.valueOf(getPreference("IgnoreEffects"));
 	}
 
 	public void setIgnoreEffects(boolean value) {
-		getData().setBoolean("IgnoreEffects", value);
+		setPreference("IgnoreEffects", value);
 	}
 
 }
