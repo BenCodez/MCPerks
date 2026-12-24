@@ -6,6 +6,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 import com.bencodez.mcperks.MCPerksMain;
+import com.bencodez.mcperks.perk.Effect;
 
 public class FlyEffect {
 
@@ -21,7 +22,7 @@ public class FlyEffect {
 
 	public void disableFly(Player player) {
 		if (player != null && !player.hasPermission("MCPerks.ServerFly.Bypass")) {
-			Bukkit.getScheduler().runTask(MCPerksMain.plugin, new Runnable() {
+			Effect.runCleanup(MCPerksMain.plugin, new Runnable() {
 
 				@Override
 				public void run() {

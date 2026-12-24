@@ -221,7 +221,9 @@ public class EffectListeners implements Listener {
 
 				}
 			}
-		} else if (pickup) {
+		}
+		// Smelted items are already delivered above. Collect what has no furnace recipe too.
+		if (pickup && !event.getItems().isEmpty()) {
 			event.setCancelled(true);
 			plugin.getMcperksUserManager().getMCPerksUser(player).giveItems(ArrayUtils.convertItems(event.getItems()));
 		}
@@ -235,7 +237,7 @@ public class EffectListeners implements Listener {
 			boolean pickup = admittedPickup && hasCurrentDropEffect(player, block, Effect.AutoPickupItems);
 			ItemStack stack = item.getItemStack();
 			FurnaceRecipe recipe = smelt ? findFurnaceRecipe(stack) : null;
-			if (recipe == null && (smelt || !pickup)) continue;
+			if (recipe == null && !pickup) continue;
 
 			ItemStack result = recipe == null ? stack.clone() : recipe.getResult().clone();
 			result.setAmount(stack.getAmount());
@@ -314,6 +316,7 @@ public class EffectListeners implements Listener {
 						player.getWorld().getName())) {
 					boolean found = false;
 					for (Perk active : plugin.getPerkHandler().getActivePerks()) {
+						if (!appliesTo(active, player)) continue;
 						Effect e = null;
 						for (Effect effect : active.getEffects()) {
 							if (effect.isEffect(Effect.TreeHarvest)) {
@@ -335,6 +338,7 @@ public class EffectListeners implements Listener {
 					player.getWorld().getName())) {
 				boolean found = false;
 				for (Perk active : plugin.getPerkHandler().getActivePerks()) {
+					if (!appliesTo(active, player)) continue;
 					Effect e = null;
 					for (Effect effect : active.getEffects()) {
 						if (effect.isEffect(Effect.AutoPlant)) {

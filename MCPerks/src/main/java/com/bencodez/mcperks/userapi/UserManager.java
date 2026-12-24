@@ -1,6 +1,9 @@
 package com.bencodez.mcperks.userapi;
 
+import java.util.Collection;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
@@ -15,8 +18,36 @@ import com.bencodez.mcperks.configs.ConfigPerks;
 public class UserManager {
 	private MCPerksMain plugin;
 
+	// Used only while a storage reload has emptied the user cache.
+	private volatile Map<String, String> heldPreferences = new ConcurrentHashMap<>();
+
 	public UserManager(MCPerksMain plugin) {
 		this.plugin = plugin;
+	}
+
+	/** Remember display preferences so server-thread reads keep working while user storage reloads. */
+	public void holdPreferences(Collection<? extends Player> players) {
+		Map<String, String> held = new ConcurrentHashMap<>();
+		for (Player player : players) {
+			MCPerksUser user = getMCPerksUser(player);
+			for (String key : new String[] { "IgnoreEffects", "UseBossBar" }) {
+				try {
+					String value = user.getPreference(key);
+					held.put(player.getUniqueId() + key, value == null ? "" : value);
+				} catch (IllegalStateException unavailable) {
+					// This player's data has not loaded yet, so there is nothing to hold.
+				}
+			}
+		}
+		heldPreferences = held;
+	}
+
+	String heldPreference(String uuid, String key) {
+		return heldPreferences.get(uuid + key);
+	}
+
+	void updateHeldPreference(String uuid, String key, String value) {
+		heldPreferences.computeIfPresent(uuid + key, (ignored, old) -> value);
 	}
 
 	public MCPerksUser getMCPerksUser(OfflinePlayer player) {

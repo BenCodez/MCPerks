@@ -138,7 +138,7 @@ final class VeinMining {
                 || vein.ore != event.getBlockState().getType() || vein.event.isCancelled()
                 || player.getInventory().getHeldItemSlot() != vein.slot) return;
         ItemStack tool = player.getInventory().getItemInMainHand();
-        if (matchesAfterBreak(vein.tool, tool)) {
+        if (sameTool(vein.tool, tool, 1)) {
             vein.tool = tool.clone();
             vein.confirmed = true;
         }
@@ -164,13 +164,14 @@ final class VeinMining {
         return true;
     }
 
-    private static boolean matchesAfterBreak(ItemStack expected, ItemStack current) {
+    private static boolean sameTool(ItemStack expected, ItemStack current, int maxWear) {
         if (current.getType() != expected.getType() || current.getAmount() != 1) return false;
         var before = expected.getItemMeta();
         var after = current.getItemMeta();
         if (before instanceof Damageable previous && after instanceof Damageable updated) {
             int damage = updated.getDamage() - previous.getDamage();
-            if (damage < 0 || damage > 1) return false;
+            // Mending or a repair perk may lower the damage while the vein is running.
+            if (damage > maxWear) return false;
             previous.setDamage(0);
             updated.setDamage(0);
         }
@@ -251,7 +252,7 @@ final class VeinMining {
                     || player.getInventory().getHeldItemSlot() != slot) return false;
 
             ItemStack current = player.getInventory().getItemInMainHand();
-            if (!tool.equals(current)) return false;
+            if (!tool.equals(current) && !sameTool(tool, current, 0)) return false;
             if (broken == 0) {
                 if (!origin.loaded(world)) return false;
                 Material remaining = origin.block(world).getType();
@@ -279,7 +280,7 @@ final class VeinMining {
                 if (++broken >= options.blocks() || reloadState != admitted || pending.get(id) != this
                         || player.getInventory().getHeldItemSlot() != slot) return false;
                 ItemStack after = player.getInventory().getItemInMainHand();
-                if (!matchesAfterBreak(before, after)) return false;
+                if (!sameTool(before, after, 1)) return false;
                 tool = after.clone();
                 expand(next);
                 break;

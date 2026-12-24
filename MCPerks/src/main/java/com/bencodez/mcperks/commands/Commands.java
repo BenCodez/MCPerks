@@ -80,10 +80,9 @@ public class Commands {
 							}
 						});
 			}
-			for (final Integer num : plugin.getPerkHandler().invPerks.keySet()) {
+			for (final Perk perk : plugin.getPerkHandler().invPerks.values()) {
 
-				Perk perk = plugin.getPerkHandler().invPerks.get(num);
-				if ((player.hasPermission(plugin.getPerkHandler().invPerks.get(num).getPermission())
+				if ((player.hasPermission(perk.getPermission())
 						|| player.hasPermission("MCPerks.AllPerks"))
 						|| !plugin.getConfigFile().getRequirePermToView()) {
 					inv.addPlaceholder("Activations_" + perk.getPerk(), "" + user.getActivations(perk.getPerk()));
@@ -95,7 +94,6 @@ public class Commands {
 						public void onClick(ClickEvent event) {
 
 							Player player = event.getWhoClicked();
-							Perk perk = plugin.getPerkHandler().invPerks.get(num);
 							Bukkit.getScheduler().runTask(plugin, new Runnable() {
 
 								@Override

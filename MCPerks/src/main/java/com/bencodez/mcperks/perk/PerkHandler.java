@@ -60,7 +60,7 @@ import lombok.Getter;
 public class PerkHandler {
 
 	/** The loaded perks. */
-	private Map<String, Perk> loadedPerks = new HashMap<String, Perk>();
+	private volatile Map<String, Perk> loadedPerks = new HashMap<String, Perk>();
 
 	private final Map<String, String> unloadedPerks = new HashMap<>();
 
@@ -73,7 +73,7 @@ public class PerkHandler {
 
 	private Timer timer = new Timer();
 
-	public Map<Integer, Perk> invPerks = new HashMap<Integer, Perk>();
+	public volatile Map<Integer, Perk> invPerks = new HashMap<Integer, Perk>();
 
 	public HashMap<MCPerksUser, Perk> que = new java.util.LinkedHashMap<>();
 
@@ -493,16 +493,6 @@ public class PerkHandler {
 		return true;
 	}
 
-	/**
-	 * Adds the to list.
-	 *
-	 * @param key the key
-	 * @param p   the p
-	 */
-	private void addToList(String key, Perk p) {
-		loadedPerks.put(key, p);
-	}
-
 	public synchronized void checkQue() {
 		while (!que.isEmpty() && activePerks.isEmpty() && !plugin.hasPendingRestores()) {
 			Iterator<Entry<MCPerksUser, Perk>> iterator = que.entrySet().iterator();
@@ -687,9 +677,12 @@ public class PerkHandler {
 	 */
 	public void loadEnabledPerks(boolean loadperks) {
 		unloadedPerks.clear();
+		// Swap in the finished list so a perk requested during a reload can still be found.
+		Map<String, Perk> loaded = new HashMap<String, Perk>();
 		for (String name : ConfigPerks.getInstance().getPerksNames(unloadedPerks::put)) {
-			loadPerk(name);
+			loadPerk(name, loaded);
 		}
+		loadedPerks = loaded;
 
 		loadInvPerks();
 
@@ -700,6 +693,8 @@ public class PerkHandler {
 	}
 
 	public void loadInvPerks() {
+		// Build a fresh map so a removed or disabled perk cannot keep its old menu entry.
+		Map<Integer, Perk> menu = new HashMap<Integer, Perk>();
 		HashMap<Perk, Integer> perksSorted = new LinkedHashMap<Perk, Integer>();
 		for (Perk perk : getLoadedPerks().values()) {
 			perksSorted.put(perk, perk.getPriority());
@@ -717,7 +712,7 @@ public class PerkHandler {
 
 			int count = 0;
 			for (Perk perk : perksSorted.keySet()) {
-				invPerks.put(count, perk);
+				menu.put(count, perk);
 				count++;
 			}
 		} else {
@@ -728,21 +723,26 @@ public class PerkHandler {
 
 			int count = 0;
 			for (Perk perk : sortedMap.values()) {
-				invPerks.put(count, perk);
+				menu.put(count, perk);
 				count++;
 			}
 		}
 
+		invPerks = menu;
 	}
 
 	public void loadPerk(String perkName) {
+		loadPerk(perkName, loadedPerks);
+	}
+
+	private void loadPerk(String perkName, Map<String, Perk> loaded) {
 		unloadedPerks.remove(perkName);
 		try {
 			Perk perk = new Perk(perkName);
 			if (perk.isEnabled()) {
 				plugin.debug("Loading perk: " + perk.getName() + " : " + perk.getPerkType().toString() + " effects: "
 						+ perk.listEffects());
-				addToList(perkName, perk);
+				loaded.put(perkName, perk);
 			} else {
 				unloadedPerks.put(perkName, "disabled configuration");
 				plugin.debug("Perk " + perk.getName() + " not enabled");
@@ -764,7 +764,6 @@ public class PerkHandler {
 	}
 
 	public void reload() {
-		loadedPerks.clear();
 		if (plugin.getConfigFile().getLoadDefaultPerks()) {
 			try {
 				copyPerks();
