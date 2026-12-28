@@ -4,11 +4,11 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>com.bencodez</groupId>
     <artifactId>mcperks</artifactId>
-    <version>1.21.3</version>
+    <version>1.22</version>
     <packaging>jar</packaging>
     <name>MCPerks</name>
     <properties>
-        <advancedcore.version>3.8.2-SNAPSHOT</advancedcore.version>
+        <advancedcore.version>3.8.2</advancedcore.version>
         <maven.compiler.source>21</maven.compiler.source>
         <maven.compiler.target>21</maven.compiler.target>
     </properties>
