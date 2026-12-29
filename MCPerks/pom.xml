@@ -331,7 +331,7 @@
         <dependency>
             <groupId>dev.rosewood</groupId>
             <artifactId>rosestacker</artifactId>
-            <version>1.5.39</version>
+            <version>1.5.42</version>
             <scope>provided</scope>
         </dependency>
     </dependencies>
