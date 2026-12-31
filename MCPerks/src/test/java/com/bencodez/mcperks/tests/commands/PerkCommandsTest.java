@@ -1,5 +1,6 @@
 package com.bencodez.mcperks.tests.commands;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
 
 import java.util.ArrayList;
@@ -54,6 +55,18 @@ class PerkCommandsTest {
 		when(plugin.getMcperksUserManager().getMCPerksUser(sender)).thenReturn(user);
 		command("Random").execute(sender, new String[] { "Random" });
 		verify(perk).runPerk(user);
+	}
+
+	@Test
+	void generalRemovalUsesTheGeneralPermission() {
+		CommandHandler removal = command("RemoveActivations", "(player)", "(number)");
+		assertEquals("MCPerks.RemoveActivations", removal.getPerm());
+	}
+
+	@Test
+	void perkRemovalKeepsThePerkSpecificPermission() {
+		CommandHandler removal = command("RemovePerkActivations", "(player)", "(Perk)", "(number)");
+		assertEquals("MCPerks.RemoveActivations.Perk", removal.getPerm());
 	}
 
 	@Test

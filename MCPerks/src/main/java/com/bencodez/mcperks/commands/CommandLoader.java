@@ -674,7 +674,7 @@ public class CommandLoader {
 
 		plugin.getCommands()
 				.add(new CommandHandler(plugin, new String[] { "RemoveActivations", "(player)", "(number)" },
-						"MCPerks.RemoveActivations.Perk", "Remove amount of activations") {
+						"MCPerks.RemoveActivations", "Remove amount of activations") {
 
 					@Override
 					public void execute(CommandSender sender, String[] args) {
