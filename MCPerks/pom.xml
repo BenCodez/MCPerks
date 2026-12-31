@@ -8,7 +8,7 @@
     <packaging>jar</packaging>
     <name>MCPerks</name>
     <properties>
-        <advancedcore.version>3.8.4-SNAPSHOT</advancedcore.version>
+        <advancedcore.version>3.8.4</advancedcore.version>
         <maven.compiler.source>21</maven.compiler.source>
         <maven.compiler.target>21</maven.compiler.target>
     </properties>
