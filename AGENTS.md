@@ -61,6 +61,8 @@ For compatibility-sensitive changes, add regression coverage for established con
 
 AdvancedCore is shaded and relocated. Before changing its version, shading, or API usage, inspect the actual dependency contract and downstream artifact. Avoid unpinned `LATEST` dependencies in reproducible release paths. Check that provided optional dependencies are not accidentally bundled and relocated libraries do not leak original packages or service metadata.
 
+Shade takes only the AdvancedCore JAR, which already contains SimpleAPI and every library. Do not add those dependencies again: that bundles them twice. The POM filter leaves out libraries that MCPerks never calls. `PackagedArtifactTest` checks the finished JAR for its size, duplicate libraries, missing classes and script parsing. If it reports a removed class that is now needed, take that class out of the filter.
+
 ## Change and PR workflow
 
 Keep changes focused. Before any commit, push, PR update, review reply, or other remote change, run focused checks, the full Maven package build, fresh-artifact inspection, and `git diff --check`; then inspect the complete base-to-HEAD diff. Before committing local work, also inspect the staged changes and every relevant intended unstaged or untracked change as one effective final patch.
